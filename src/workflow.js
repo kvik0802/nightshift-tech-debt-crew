@@ -30,13 +30,19 @@ export function reportModel(baseDir) {
   }
   return functionModel({
     id: "morning-report-writer",
-    respond: () => {
+    respond: (request) => {
       const state = loadState(baseDir);
-      let open = -1;
-      try {
-        open = scanUnusedVariables(join(baseDir, "src")).length;
-      } catch {
-        open = -1;
+      // Prefer the verifier's own open-issue count from this run's facts
+      // (live SonarQube count in live mode, offline scan otherwise).
+      const requestText = JSON.stringify(request?.messages ?? "");
+      const verifiedOpen = /openIssues=(\d+)/.exec(requestText)?.[1];
+      let open = verifiedOpen === undefined ? -1 : Number(verifiedOpen);
+      if (open < 0) {
+        try {
+          open = scanUnusedVariables(join(baseDir, "src")).length;
+        } catch {
+          open = -1;
+        }
       }
       const fixedLines = state.fixed.map((entry) => `- ✅ fixed ${entry.key} via ${entry.mode ?? "unknown"}`);
       const skippedLines = (state.skipped ?? []).map((entry) => `- 🧍 left for you: ${entry.key} (${entry.reason ?? "not safe to auto-fix"})`);
