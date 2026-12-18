@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { scanUnusedVariables } from "./scanner.js";
+import { scanDuplicateLiterals, scanUnusedVariables } from "./scanner.js";
 import { fetchQualityGate, sonarConfigured } from "./sonar.js";
 
 const WORKING_WINDOW_MS = 120_000;
@@ -44,7 +44,8 @@ export function readStatus(baseDir = process.cwd()) {
 
   let openIssues = 0;
   try {
-    openIssues = scanUnusedVariables(join(baseDir, "src")).length;
+    const srcDir = join(baseDir, "src");
+    openIssues = scanUnusedVariables(srcDir).length + scanDuplicateLiterals(srcDir).length;
   } catch {
     openIssues = 0;
   }

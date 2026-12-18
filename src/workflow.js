@@ -15,7 +15,7 @@ import {
 } from "@future-agi/omega-core";
 import { createLiveModel, functionModel } from "@future-agi/omega-core/testing";
 import { fixIssue } from "./fixer.js";
-import { scanUnusedVariables } from "./scanner.js";
+import { scanDuplicateLiterals, scanUnusedVariables } from "./scanner.js";
 import { fetchQualityGate, fetchSonarIssues, sonarConfigured } from "./sonar.js";
 import { appendEffect, appendLog, loadState, recordCompleted, recordSkipped } from "./runStore.js";
 
@@ -48,7 +48,8 @@ function scriptedReportModel(baseDir) {
       let open = verifiedOpen === undefined ? -1 : Number(verifiedOpen);
       if (open < 0) {
         try {
-          open = scanUnusedVariables(join(baseDir, "src")).length;
+          const srcDir = join(baseDir, "src");
+          open = scanUnusedVariables(srcDir).length + scanDuplicateLiterals(srcDir).length;
         } catch {
           open = -1;
         }
@@ -95,7 +96,8 @@ export function nightShiftWorkflow(model, baseDir) {
 
 async function currentIssues(baseDir) {
   if (sonarConfigured()) return fetchSonarIssues();
-  return scanUnusedVariables(join(baseDir, "src"));
+  const srcDir = join(baseDir, "src");
+  return [...scanUnusedVariables(srcDir), ...scanDuplicateLiterals(srcDir)];
 }
 
 export function createTools(baseDir, { hangFixer = false } = {}) {
