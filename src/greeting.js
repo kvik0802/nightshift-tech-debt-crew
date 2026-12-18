@@ -9,6 +9,18 @@ export function greeting(name) {
   return `Hello, ${name}!`;
 }
 
+export function welcomeBadge() {
+  return "Welcome to the night shift";
+}
+
+export function welcomeTitle() {
+  return "Welcome to the night shift";
+}
+
+export function welcomeCta() {
+  return "Welcome to the night shift";
+}
+
 export function farewell(name) {
   const unusedTempFour = "please-remove-4";
   return `Goodbye, ${name}!`;

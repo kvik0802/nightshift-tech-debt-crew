@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { removeUnusedDeclaration } from "./scanner.js";
@@ -26,10 +27,11 @@ export function fixIssue(issue, { baseDir = ROOT, env = process.env, simulateHan
   if (env.ALLOW_DETERMINISTIC_FIX === "0") {
     return { mode: "none", status: "skipped", reason: "Tirion unavailable and deterministic fix disabled" };
   }
+  const target = join(baseDir, "src", issue.file.split("/").pop().split("\\").pop());
+  if (issue.rule.endsWith("S1192")) return fixDuplicateLiteral(target, issue);
   if (!issue.name) {
     return { mode: "none", status: "skipped", reason: `no safe pattern for rule ${issue.rule}; left for a human` };
   }
-  const target = join(baseDir, "src", issue.file.split("/").pop().split("\\").pop());
   const declarationPresent = new RegExp(`^\\s*(?:const|let|var)\\s+${issue.name}\\b`, "m").test(readFileSync(target, "utf8"));
   if (!declarationPresent) {
     // A vanished S1481 was already fixed (e.g. crash after write); anything
@@ -44,15 +46,46 @@ export function fixIssue(issue, { baseDir = ROOT, env = process.env, simulateHan
   return { mode: "deterministic", status: "fixed" };
 }
 
+function fixDuplicateLiteral(target, issue) {
+  const literal = /"([^"]+)"/.exec(issue.message || "")?.[1];
+  if (!literal) return { mode: "none", status: "skipped", reason: "could not read the duplicated literal; left for a human" };
+  const text = readFileSync(target, "utf8");
+  const quoted = `"${literal}"`;
+  if ((text.split(quoted).length - 1) <= 1) return { mode: "deterministic", status: "already-fixed" };
+  let constantName = "DUPLICATED_LITERAL";
+  let suffix = 0;
+  while (text.includes(`const ${constantName}`)) {
+    suffix += 1;
+    constantName = `DUPLICATED_LITERAL_${suffix}`;
+  }
+  const next = `const ${constantName} = ${quoted};\n${text.replaceAll(quoted, constantName)}`;
+  writeFileSync(target, next, "utf8");
+  return { mode: "deterministic", status: "fixed" };
+}
+
+// Resolve Tirion to an absolute path in a fixed install folder and run it
+// without a shell (SonarQube S4036: never resolve executables via PATH).
+export function tirionExecutable(env = process.env) {
+  const candidates = process.platform === "win32"
+    ? [
+        env.TIRION_PATH,
+        join(env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "Programs", "tirion", "tirion.exe")
+      ]
+    : [env.TIRION_PATH, join(homedir(), ".local", "bin", "tirion"), "/usr/local/bin/tirion"];
+  return candidates.filter(Boolean).find((candidate) => existsSync(candidate)) ?? null;
+}
+
 function fixWithTirion(issue, baseDir) {
+  const command = tirionExecutable();
+  if (!command) return "unavailable";
   const prompt =
     `Fix SonarQube issue ${issue.rule} in src/${issue.file} line ${issue.line}: ${issue.message} ` +
     `Make the smallest possible change. Do not change behaviour.`;
-  const result = spawnSync("tirion", ["--prompt", prompt], {
+  const result = spawnSync(command, ["--prompt", prompt], {
     cwd: baseDir,
     encoding: "utf8",
     timeout: 180_000,
-    shell: process.platform === "win32"
+    shell: false
   });
   if (result.error || result.status !== 0) return "unavailable";
   return "fixed";

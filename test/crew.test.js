@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fixIssue } from "../src/fixer.js";
-import { farewell, greeting } from "../src/greeting.js";
+import { farewell, greeting, welcomeBadge, welcomeCta, welcomeTitle } from "../src/greeting.js";
 import { scanUnusedVariables } from "../src/scanner.js";
 import { fetchQualityGate, fetchSonarIssues } from "../src/sonar.js";
 import { runWorkflowOnce } from "../src/workflow.js";
@@ -12,6 +12,23 @@ import { runWorkflowOnce } from "../src/workflow.js";
 test("greeting behaviour is pinned (a bad fix must fail)", () => {
   assert.equal(greeting("Ada"), "Hello, Ada!");
   assert.equal(farewell("Ada"), "Goodbye, Ada!");
+  assert.equal(welcomeBadge(), "Welcome to the night shift");
+  assert.equal(welcomeTitle(), "Welcome to the night shift");
+  assert.equal(welcomeCta(), "Welcome to the night shift");
+});
+
+test("fixer hoists a duplicated literal into a constant (S1192)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nightshift-dup-"));
+  mkdirSync(join(dir, "src"), { recursive: true });
+  writeFileSync(join(dir, "src", "sample.js"), 'export const a = "night shift rules";\nexport const b = "night shift rules";\n');
+  const result = fixIssue(
+    { key: "d1", rule: "javascript:S1192", file: "sample.js", line: 1, name: "", message: 'Define a constant instead of duplicating this literal "night shift rules" 2 times.' },
+    { baseDir: dir }
+  );
+  assert.equal(result.status, "fixed");
+  const fixed = readFileSync(join(dir, "src", "sample.js"), "utf8");
+  assert.match(fixed, /const DUPLICATED_LITERAL = "night shift rules";/);
+  assert.equal((fixed.match(/"night shift rules"/g) ?? []).length, 1);
 });
 
 test("offline scanner finds the seeded unused variables", () => {
