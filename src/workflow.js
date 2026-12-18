@@ -10,7 +10,8 @@ import {
   inputStep,
   outputStep,
   tool,
-  toolStep
+  toolStep,
+  withModelFallbacks
 } from "@future-agi/omega-core";
 import { createLiveModel, functionModel } from "@future-agi/omega-core/testing";
 import { fixIssue } from "./fixer.js";
@@ -21,13 +22,21 @@ import { appendEffect, appendLog, loadState, recordCompleted, recordSkipped } fr
 const CHECKPOINT_FILE = "checkpoints.json";
 
 export function reportModel(baseDir) {
+  const scripted = scriptedReportModel(baseDir);
   if (process.env.OMEGA_LIVE_MODEL) {
     try {
-      return createLiveModel(process.env.OMEGA_LIVE_MODEL);
+      const live = createLiveModel(process.env.OMEGA_LIVE_MODEL);
+      return withModelFallbacks(live, [scripted], {
+        onFallback: (info) => appendLog(baseDir, `report writer fell back to scripted model: ${JSON.stringify(info).slice(0, 200)}`)
+      });
     } catch (error) {
       appendLog(baseDir, `live model unavailable (${error.message}); using scripted report writer`);
     }
   }
+  return scripted;
+}
+
+function scriptedReportModel(baseDir) {
   return functionModel({
     id: "morning-report-writer",
     respond: (request) => {
