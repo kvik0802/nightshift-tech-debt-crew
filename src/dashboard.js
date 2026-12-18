@@ -82,7 +82,7 @@ export function readStatus(baseDir = process.cwd()) {
     fixed: state.fixed ?? [],
     elapsedMs,
     targetHours,
-    progressPct: Math.min(100, Math.round((elapsedMs / (targetHours * 3600_000)) * 10) / 10),
+    progressPct: Math.min(100, Math.round((elapsedMs / (targetHours * 3600_000)) * 1000) / 10),
     running: firstAt !== null && !ended,
     lastCheckpoint,
     logTail: log.slice(-40),
@@ -186,6 +186,11 @@ export function createDashboardServer(baseDir = process.cwd()) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    if (existsSync(".env")) process.loadEnvFile(".env");
+  } catch {
+    // Older Node or missing .env: run in offline demo mode.
+  }
   const port = Number(process.env.DASHBOARD_PORT || 3000);
   createDashboardServer().listen(port, () => {
     console.log(`🌙 Nightshift dashboard: http://localhost:${port}  (Ctrl+C to stop)`);
