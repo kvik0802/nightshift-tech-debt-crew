@@ -18,6 +18,7 @@ function fixtureDir() {
   ].join("\n"));
   writeFileSync(join(dir, "runs", "state.json"), JSON.stringify({
     completedKeys: ["local:greeting.js:unusedTempOne"],
+    skippedKeys: ["local:greeting.js:needsHumanJudgement"],
     fixed: [{ key: "local:greeting.js:unusedTempOne", mode: "deterministic", at: now }]
   }));
   writeFileSync(join(dir, "runs", "morning-report.md"), "# Morning report\nfixed 1");
@@ -29,6 +30,7 @@ function fixtureDir() {
 test("dashboard status reflects the real run files", () => {
   const status = readStatus(fixtureDir());
   assert.equal(status.counts.fixed, 1);
+  assert.equal(status.counts.parked, 1);
   assert.equal(status.agents.fixer.status, "WORKING");
   assert.equal(status.agents.scout.status, "WORKING");
   assert.equal(status.lastCheckpoint.superstep, 3);
@@ -47,6 +49,7 @@ test("dashboard serves the page and the status API", async () => {
     assert.equal(api.status, 200);
     const data = await api.json();
     assert.equal(data.counts.fixed, 1);
+    assert.equal(data.counts.parked, 1);
     assert.equal(data.gate, "local-scan");
   } finally {
     server.close();

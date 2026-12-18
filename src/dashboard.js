@@ -35,7 +35,7 @@ export function readStatus(baseDir = process.cwd()) {
   const effects = readLines(join(runsDir, "effects.jsonl")).map((line) => JSON.parse(line));
   const state = existsSync(join(runsDir, "state.json"))
     ? JSON.parse(readFileSync(join(runsDir, "state.json"), "utf8"))
-    : { completedKeys: [], fixed: [] };
+    : { completedKeys: [], fixed: [], skippedKeys: [] };
 
   const fixerStarts = effects.filter((effect) => effect.op === "fixer-started");
   const fixerDones = effects.filter((effect) => effect.op === "fixer-done");
@@ -76,6 +76,7 @@ export function readStatus(baseDir = process.cwd()) {
     counts: {
       openIssues,
       fixed: state.fixed?.length ?? 0,
+      parked: state.skippedKeys?.length ?? 0,
       completedKeys: state.completedKeys?.length ?? 0
     },
     fixed: state.fixed ?? [],
@@ -152,6 +153,7 @@ async function tick(){
   document.getElementById('counts').innerHTML =
     '<div class="count"><b>'+s.counts.openIssues+'</b>open issues</div>' +
     '<div class="count"><b>'+s.counts.fixed+'</b>fixed tonight</div>' +
+    '<div class="count"><b>'+s.counts.parked+'</b>parked for a human</div>' +
     '<div class="count"><b>'+(s.lastCheckpoint ? s.lastCheckpoint.phase + ' @ step ' + s.lastCheckpoint.superstep : '—')+'</b>Omega checkpoint</div>' +
     '<div class="count"><b>'+(s.gate || '—')+'</b>SonarQube quality gate</div>';
   document.getElementById('log').textContent = s.logTail.map(l => (l.at||'') + ' ' + l.text).join('\\n') || 'No log yet. Start the crew: npm start';
