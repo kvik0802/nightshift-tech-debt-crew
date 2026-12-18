@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -31,19 +31,34 @@ test("fixer hoists a duplicated literal into a constant (S1192)", () => {
   assert.equal((fixed.match(/"night shift rules"/g) ?? []).length, 1);
 });
 
-test("offline scanner finds the seeded unused variables", () => {
-  const issues = scanUnusedVariables(join(process.cwd(), "src"));
-  assert.ok(issues.length >= 1, "expected at least one seeded issue");
-  assert.ok(issues.every((issue) => issue.rule === "S1481"));
+test("offline scanner finds unused variables in a sample file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nightshift-scan-"));
+  mkdirSync(join(dir, "src"), { recursive: true });
+  writeFileSync(join(dir, "src", "sample.js"), "export function f() {\n  const unusedThing = \"x\";\n  return 1;\n}\n");
+  const issues = scanUnusedVariables(join(dir, "src"));
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].name, "unusedThing");
+  assert.equal(issues[0].rule, "S1481");
 });
 
-test("offline scanner finds the seeded duplicate string literals (S1192)", () => {
-  const issues = scanDuplicateLiterals(join(process.cwd(), "src"));
+test("offline scanner finds duplicate string literals in a sample file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nightshift-dup-scan-"));
+  mkdirSync(join(dir, "src"), { recursive: true });
+  writeFileSync(
+    join(dir, "src", "sample.js"),
+    [
+      'export const a = "Welcome to the night shift";',
+      'export const b = "Welcome to the night shift";',
+      'export const c = "Welcome to the night shift";',
+      ""
+    ].join("\n")
+  );
+  const issues = scanDuplicateLiterals(join(dir, "src"));
   const seeded = issues.find((issue) => issue.name === "Welcome to the night shift");
-  assert.ok(seeded, "expected the seeded duplicate literal to be flagged");
+  assert.ok(seeded, "expected the duplicated literal to be flagged");
   assert.equal(seeded.rule, "S1192");
-  assert.equal(seeded.file, "greeting.js");
-  assert.equal(seeded.line, 13);
+  assert.equal(seeded.file, "sample.js");
+  assert.equal(seeded.line, 1);
   assert.ok(seeded.message.includes('"Welcome to the night shift"'));
   assert.ok(issues.every((issue) => issue.rule === "S1192"));
 });
@@ -88,9 +103,13 @@ test("duplicate-literal scanner flags only 10+ char literals used 3+ times in on
 
 test("one workflow cycle fixes exactly one issue and records it once", async () => {
   const dir = mkdtempSync(join(tmpdir(), "nightshift-test-"));
-  cpSync(join(process.cwd(), "src"), join(dir, "src"), { recursive: true });
+  mkdirSync(join(dir, "src"), { recursive: true });
+  writeFileSync(
+    join(dir, "src", "sample.js"),
+    "export function hello(name) {\n  const unusedTemp = \"please-remove\";\n  return `Hello, ${name}!`;\n}\n"
+  );
   const before = scanUnusedVariables(join(dir, "src")).length;
-  assert.ok(before >= 1);
+  assert.equal(before, 1);
 
   const result = await runWorkflowOnce(dir);
   assert.equal(result.status, "succeeded");
