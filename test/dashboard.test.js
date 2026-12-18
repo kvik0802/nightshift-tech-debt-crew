@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { createDashboardServer, readStatus } from "../src/dashboard.js";
+
+function fixtureDir() {
+  const dir = mkdtempSync(join(tmpdir(), "nightshift-dash-"));
+  cpSync(join(process.cwd(), "src"), join(dir, "src"), { recursive: true });
+  mkdirSync(join(dir, "runs"), { recursive: true });
+  const now = new Date().toISOString();
+  writeFileSync(join(dir, "runs", "nightshift.log"), [
+    `${now} Night shift started (once=true)`,
+    `${now} Scout: 4 issue(s) open, 4 pending`,
+    `${now} Fixer: fixed local:greeting.js:unusedTempOne via deterministic`,
+    `${now} Verifier: fixedCount=1 openIssues=3 gate=local-scan`
+  ].join("\n"));
+  writeFileSync(join(dir, "runs", "state.json"), JSON.stringify({
+    completedKeys: ["local:greeting.js:unusedTempOne"],
+    fixed: [{ key: "local:greeting.js:unusedTempOne", mode: "deterministic", at: now }]
+  }));
+  writeFileSync(join(dir, "runs", "morning-report.md"), "# Morning report\nfixed 1");
+  writeFileSync(join(dir, "runs", "checkpoints.jsonl"),
+    `${JSON.stringify({ phase: "after_superstep", superstep: 3, next: ["report"] })}\n`);
+  return dir;
+}
+
+test("dashboard status reflects the real run files", () => {
+  const status = readStatus(fixtureDir());
+  assert.equal(status.counts.fixed, 1);
+  assert.equal(status.agents.fixer.status, "WORKING");
+  assert.equal(status.agents.scout.status, "WORKING");
+  assert.equal(status.lastCheckpoint.superstep, 3);
+  assert.match(status.report, /Morning report/);
+});
+
+test("dashboard serves the page and the status API", async () => {
+  const server = createDashboardServer(fixtureDir());
+  await new Promise((resolveListen) => server.listen(0, resolveListen));
+  try {
+    const { port } = server.address();
+    const page = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Nightshift Tech-Debt Crew/);
+    const api = await fetch(`http://127.0.0.1:${port}/api/status`);
+    assert.equal(api.status, 200);
+    const data = await api.json();
+    assert.equal(data.counts.fixed, 1);
+  } finally {
+    server.close();
+  }
+});

@@ -52,6 +52,16 @@ npm run crash-demo  # pull-the-plug test
 
 Night-shift behaviour: the loop runs one workflow cycle per issue, appends a timestamped heartbeat to `runs/nightshift.log` every `POLL_INTERVAL_MS`, and rewrites `runs/morning-report.md` after every cycle. **Leave the machine plugged in and disable sleep** for the ≥6-hour run. Resuming after a crash: `node src/nightLoop.js --resume`.
 
+### 📊 Visualization dashboard (for the demo video)
+
+In a second terminal run:
+
+```bash
+npm run dashboard   # → http://localhost:3000
+```
+
+A dark, live board shows the three agents (Scout → Fixer → Verifier) lighting up as they work, open/fixed counts, the Omega checkpoint step, the 6-hour progress bar, the agent log, and the morning report — all read live from the real `runs/` files (nothing is faked). Record this page in the demo video instead of a raw terminal; it makes the crew's work visible at a glance.
+
 ### Live SonarQube + Tirion mode
 
 1. Create the project (below), push this repo to GitHub as **public**.

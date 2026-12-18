@@ -8,7 +8,8 @@
     "start": "node src/nightLoop.js",
     "demo": "node src/nightLoop.js --once",
     "crash-demo": "node scripts/crashDemo.mjs",
-    "test": "node --test test/crew.test.js"
+    "dashboard": "node src/dashboard.js",
+    "test": "node --test test/crew.test.js test/dashboard.test.js"
   },
   "dependencies": {
     "@future-agi/omega-core": "^1.5.0",
