@@ -151,7 +151,8 @@ async function tick(){
   document.getElementById('counts').innerHTML =
     '<div class="count"><b>'+s.counts.openIssues+'</b>open issues</div>' +
     '<div class="count"><b>'+s.counts.fixed+'</b>fixed tonight</div>' +
-    '<div class="count"><b>'+(s.lastCheckpoint ? s.lastCheckpoint.phase + ' @ step ' + s.lastCheckpoint.superstep : '—')+'</b>Omega checkpoint</div>';
+    '<div class="count"><b>'+(s.lastCheckpoint ? s.lastCheckpoint.phase + ' @ step ' + s.lastCheckpoint.superstep : '—')+'</b>Omega checkpoint</div>' +
+    '<div class="count"><b>'+(s.gate || '—')+'</b>SonarQube quality gate</div>';
   document.getElementById('log').textContent = s.logTail.map(l => (l.at||'') + ' ' + l.text).join('\\n') || 'No log yet. Start the crew: npm start';
   document.getElementById('report').textContent = s.report || 'Waiting for the first cycle…';
 }

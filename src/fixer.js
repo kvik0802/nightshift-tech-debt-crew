@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { removeUnusedDeclaration } from "./scanner.js";
@@ -26,7 +26,18 @@ export function fixIssue(issue, { baseDir = ROOT, env = process.env, simulateHan
   if (env.ALLOW_DETERMINISTIC_FIX === "0") {
     return { mode: "none", status: "skipped", reason: "Tirion unavailable and deterministic fix disabled" };
   }
+  if (!issue.name) {
+    return { mode: "none", status: "skipped", reason: `no safe pattern for rule ${issue.rule}; left for a human` };
+  }
   const target = join(baseDir, "src", issue.file.split("/").pop().split("\\").pop());
+  const declarationPresent = new RegExp(`^\\s*(?:const|let|var)\\s+${issue.name}\\b`, "m").test(readFileSync(target, "utf8"));
+  if (!declarationPresent) {
+    // A vanished S1481 was already fixed (e.g. crash after write); anything
+    // else vanished for unknown reasons — park it, do not claim success.
+    return issue.rule === "S1481"
+      ? { mode: "deterministic", status: "already-fixed" }
+      : { mode: "none", status: "skipped", reason: `pattern for rule ${issue.rule} not found; left for a human` };
+  }
   const next = removeUnusedDeclaration(target, issue.name);
   if (next === null) return { mode: "deterministic", status: "already-fixed" };
   writeFileSync(target, next, "utf8");

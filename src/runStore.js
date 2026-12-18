@@ -30,8 +30,9 @@ export function readEffects(baseDir = process.cwd()) {
 
 export function loadState(baseDir = process.cwd()) {
   const file = join(baseDir, RUNS_DIR, STATE_FILE);
-  if (!existsSync(file)) return { completedKeys: [], fixed: [], startedAt: new Date().toISOString() };
-  return JSON.parse(readFileSync(file, "utf8"));
+  const empty = { completedKeys: [], fixed: [], skippedKeys: [], skipped: [], startedAt: new Date().toISOString() };
+  if (!existsSync(file)) return empty;
+  return { ...empty, ...JSON.parse(readFileSync(file, "utf8")) };
 }
 
 export function saveState(baseDir, state) {
@@ -39,6 +40,18 @@ export function saveState(baseDir, state) {
   const file = join(baseDir, RUNS_DIR, STATE_FILE);
   writeFileSync(`${file}.tmp`, JSON.stringify(state, null, 2));
   renameSync(`${file}.tmp`, file);
+}
+
+// Issues the crew cannot safely fix are parked here (with the reason) so
+// they never block the queue — the morning report lists them as needs-human.
+export function recordSkipped(baseDir, issueKey, detail = {}) {
+  const state = loadState(baseDir);
+  if (!state.skippedKeys.includes(issueKey)) {
+    state.skippedKeys.push(issueKey);
+    state.skipped.push({ key: issueKey, at: new Date().toISOString(), ...detail });
+    saveState(baseDir, state);
+  }
+  return state;
 }
 
 export function recordCompleted(baseDir, issueKey, detail = {}) {

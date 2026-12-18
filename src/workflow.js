@@ -16,7 +16,7 @@ import { createLiveModel, functionModel } from "@future-agi/omega-core/testing";
 import { fixIssue } from "./fixer.js";
 import { scanUnusedVariables } from "./scanner.js";
 import { fetchQualityGate, fetchSonarIssues, sonarConfigured } from "./sonar.js";
-import { appendEffect, appendLog, loadState, recordCompleted } from "./runStore.js";
+import { appendEffect, appendLog, loadState, recordCompleted, recordSkipped } from "./runStore.js";
 
 const CHECKPOINT_FILE = "checkpoints.json";
 
@@ -30,13 +30,23 @@ export function reportModel(baseDir) {
   }
   return functionModel({
     id: "morning-report-writer",
-    respond: (request) => {
+    respond: () => {
       const state = loadState(baseDir);
-      const facts = state.fixed.map((entry) => `- fixed ${entry.key} via ${entry.mode ?? "unknown"}`).join("\n") || "- nothing needed fixing tonight";
+      let open = -1;
+      try {
+        open = scanUnusedVariables(join(baseDir, "src")).length;
+      } catch {
+        open = -1;
+      }
+      const fixedLines = state.fixed.map((entry) => `- ✅ fixed ${entry.key} via ${entry.mode ?? "unknown"}`);
+      const skippedLines = (state.skipped ?? []).map((entry) => `- 🧍 left for you: ${entry.key} (${entry.reason ?? "not safe to auto-fix"})`);
       return [
         "🌙 Morning report from your night-shift crew",
-        facts,
-        `Total fixed so far: ${state.completedKeys.length}`,
+        ...(fixedLines.length ? fixedLines : ["- 😴 nothing needed fixing tonight; I stayed awake anyway"]),
+        ...(skippedLines.length ? skippedLines : []),
+        `Open issues remaining: ${open < 0 ? "unknown (scan unavailable)" : open}`,
+        `Total fixed so far: ${state.completedKeys.length} · parked for a human: ${(state.skipped ?? []).length}`,
+        "Confession corner: I only claim fixes I re-scanned. Anything skipped above is honestly still broken.",
         "Needs you: review the pull request before merging. Nothing was merged unattended."
       ].join("\n");
     }
@@ -82,7 +92,9 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
       appendEffect(baseDir, { op: "scout-started" });
       const issues = await currentIssues(baseDir);
       const state = loadState(baseDir);
-      const pending = issues.filter((issue) => !state.completedKeys.includes(issue.key));
+      const pending = issues.filter(
+        (issue) => !state.completedKeys.includes(issue.key) && !(state.skippedKeys ?? []).includes(issue.key)
+      );
       appendLog(baseDir, `Scout: ${issues.length} issue(s) open, ${pending.length} pending`);
       appendEffect(baseDir, { op: "scout-done", pending: pending.length });
       return { issues, pendingCount: pending.length };
@@ -96,7 +108,9 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
     execute: async () => {
       const state = loadState(baseDir);
       const issues = await currentIssues(baseDir);
-      const issue = issues.find((candidate) => !state.completedKeys.includes(candidate.key));
+      const issue = issues.find(
+        (candidate) => !state.completedKeys.includes(candidate.key) && !(state.skippedKeys ?? []).includes(candidate.key)
+      );
       if (!issue) {
         appendLog(baseDir, "Fixer: nothing pending tonight");
         return { status: "no-pending" };
@@ -106,6 +120,9 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
       const result = await fixIssue(issue, { baseDir, simulateHang: hangFixer });
       if (result.status === "fixed" || result.status === "already-fixed") {
         recordCompleted(baseDir, issue.key, { mode: result.mode, file: issue.file, rule: issue.rule });
+      }
+      if (result.status === "skipped") {
+        recordSkipped(baseDir, issue.key, { file: issue.file, rule: issue.rule, reason: result.reason });
       }
       appendEffect(baseDir, { op: "fixer-done", issueKey: issue.key, ...result });
       appendLog(baseDir, `Fixer: ${result.status} ${issue.key} via ${result.mode}`);

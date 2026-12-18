@@ -47,6 +47,7 @@ test("dashboard serves the page and the status API", async () => {
     assert.equal(api.status, 200);
     const data = await api.json();
     assert.equal(data.counts.fixed, 1);
+    assert.equal(data.gate, "local-scan");
   } finally {
     server.close();
   }

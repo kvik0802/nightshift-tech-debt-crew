@@ -9,7 +9,8 @@
     "demo": "node src/nightLoop.js --once",
     "crash-demo": "node scripts/crashDemo.mjs",
     "dashboard": "node src/dashboard.js",
-    "test": "node --test test/crew.test.js test/dashboard.test.js"
+    "test": "node --test test/crew.test.js test/dashboard.test.js",
+    "coverage": "c8 --reporter=text --reporter=lcov node --test test/crew.test.js test/dashboard.test.js"
   },
   "dependencies": {
     "@future-agi/omega-core": "^1.5.0",
@@ -18,5 +19,8 @@
   },
   "engines": {
     "node": ">=22.18.0"
+  },
+  "devDependencies": {
+    "c8": "^12.0.0"
   }
 }

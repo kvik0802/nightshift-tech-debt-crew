@@ -45,6 +45,7 @@ Prereqs: Node.js ≥ 22.18 (`node --version`), npm.
 ```bash
 npm install
 npm test          # behaviour tests + one full crew cycle on a temp copy
+npm run coverage  # c8 coverage → coverage/lcov.info (for SonarQube)
 npm run demo      # one cycle against this repo (fixes one issue)
 npm start         # the real night shift: runs unattended for NIGHT_HOURS (default 6)
 npm run crash-demo  # pull-the-plug test
@@ -112,6 +113,7 @@ _Record the real Tirion sessions used to build this project here (date, prompt, 
 
 - Omega packages used: `@future-agi/omega-core` (+ `/testing` for the scripted model), `@future-agi/omega-sdk`, `@future-agi/omega-memory` — all from the `@future-agi` scope, per the hackathon prompt.
 - The deterministic fallback fixer exists so judges can re-run the pull-the-plug test with no model key; every use is logged (`mode: "deterministic"` vs `"tirion"` in `runs/state.json`).
-- Offline mode scans for S1481 only; live mode fixes whatever SonarQube returns that matches a known-safe pattern, and leaves anything else open for a human — the report says so.
+- Offline mode scans for S1481 only; live mode fixes whatever SonarQube returns that matches a known-safe pattern. Anything else is **parked** (`runs/state.json` → `skipped`) so it never blocks the queue, and the morning report lists it under "left for you".
+- Ready-made [demo video script](docs/DEMO_SCRIPT.md) and [social post drafts](docs/SOCIAL_POSTS.md) are in `docs/`.
 
 Made with 🌙 by a crew that works while you sleep.
