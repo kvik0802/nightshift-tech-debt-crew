@@ -1,3 +1,5 @@
+const DUPLICATED_LITERAL_1 = "already-fixed";
+const DUPLICATED_LITERAL = "deterministic";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -37,13 +39,13 @@ export function fixIssue(issue, { baseDir = ROOT, env = process.env, simulateHan
     // A vanished S1481 was already fixed (e.g. crash after write); anything
     // else vanished for unknown reasons — park it, do not claim success.
     return issue.rule === "S1481"
-      ? { mode: "deterministic", status: "already-fixed" }
+      ? { mode: DUPLICATED_LITERAL, status: DUPLICATED_LITERAL_1 }
       : { mode: "none", status: "skipped", reason: `pattern for rule ${issue.rule} not found; left for a human` };
   }
   const next = removeUnusedDeclaration(target, issue.name);
-  if (next === null) return { mode: "deterministic", status: "already-fixed" };
+  if (next === null) return { mode: DUPLICATED_LITERAL, status: DUPLICATED_LITERAL_1 };
   writeFileSync(target, next, "utf8");
-  return { mode: "deterministic", status: "fixed" };
+  return { mode: DUPLICATED_LITERAL, status: "fixed" };
 }
 
 function fixDuplicateLiteral(target, issue) {
@@ -54,7 +56,7 @@ function fixDuplicateLiteral(target, issue) {
   const text = readFileSync(target, "utf8");
   // Count the bare literal (it may appear in single or double quotes), and
   // only rewrite whole quoted occurrences so substrings are left alone.
-  if ((text.split(literal).length - 1) <= 1) return { mode: "deterministic", status: "already-fixed" };
+  if ((text.split(literal).length - 1) <= 1) return { mode: DUPLICATED_LITERAL, status: DUPLICATED_LITERAL_1 };
   let constantName = "DUPLICATED_LITERAL";
   let suffix = 0;
   while (text.includes(`const ${constantName}`)) {
@@ -67,7 +69,7 @@ function fixDuplicateLiteral(target, issue) {
   }
   const next = `const ${constantName} = ${JSON.stringify(literal)};\n${replaced}`;
   writeFileSync(target, next, "utf8");
-  return { mode: "deterministic", status: "fixed" };
+  return { mode: DUPLICATED_LITERAL, status: "fixed" };
 }
 
 // Resolve Tirion to an absolute path in a fixed install folder and run it

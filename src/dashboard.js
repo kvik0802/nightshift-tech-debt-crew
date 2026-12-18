@@ -1,3 +1,4 @@
+const DUPLICATED_LITERAL = "<div class=\"count\"><b>";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -151,11 +152,11 @@ async function tick(){
   document.getElementById('fill').style.width = s.progressPct + '%';
   document.getElementById('pct').textContent = s.progressPct + '%';
   document.getElementById('counts').innerHTML =
-    '<div class="count"><b>'+s.counts.openIssues+'</b>open issues</div>' +
-    '<div class="count"><b>'+s.counts.fixed+'</b>fixed tonight</div>' +
-    '<div class="count"><b>'+s.counts.parked+'</b>parked for a human</div>' +
-    '<div class="count"><b>'+(s.lastCheckpoint ? s.lastCheckpoint.phase + ' @ step ' + s.lastCheckpoint.superstep : '—')+'</b>Omega checkpoint</div>' +
-    '<div class="count"><b>'+(s.gate || '—')+'</b>SonarQube quality gate</div>';
+    DUPLICATED_LITERAL+s.counts.openIssues+'</b>open issues</div>' +
+    DUPLICATED_LITERAL+s.counts.fixed+'</b>fixed tonight</div>' +
+    DUPLICATED_LITERAL+s.counts.parked+'</b>parked for a human</div>' +
+    DUPLICATED_LITERAL+(s.lastCheckpoint ? s.lastCheckpoint.phase + ' @ step ' + s.lastCheckpoint.superstep : '—')+'</b>Omega checkpoint</div>' +
+    DUPLICATED_LITERAL+(s.gate || '—')+'</b>SonarQube quality gate</div>';
   document.getElementById('log').textContent = s.logTail.map(l => (l.at||'') + ' ' + l.text).join('\\n') || 'No log yet. Start the crew: npm start';
   document.getElementById('report').textContent = s.report || 'Waiting for the first cycle…';
 }
