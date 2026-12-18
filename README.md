@@ -88,7 +88,7 @@ _Record the real Tirion sessions used to build this project here (date, prompt, 
 
 | Date | Tirion prompt (short) | Commits produced |
 |---|---|---|
-| _TODO_ | _e.g. "Add a duplicate-literal detector to the scanner…"_ | _TODO_ |
+| 2026-12-18 | "Plan first, then add a duplicate-string-literal detector (S1192) to src/scanner.js following the existing pattern, with tests; keep tests passing; show diff before commit." | `feat: S1192 duplicate-literal detector (built with Tirion)` — +38/−3 scanner, +50/−1 tests, reviewed and test-verified (10/10) before commit |
 
 ## Submission checklist (hackathon rules)
 

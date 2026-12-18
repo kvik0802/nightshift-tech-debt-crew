@@ -1,10 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Offline scout: finds the same unused-variable code smells (SonarQube
-// rule S1481) that SonarQube Cloud reports, so the crew can be demoed and
-// tested with no account and no network. Live mode uses src/sonar.js.
+// Offline scout: finds the same code smells (SonarQube rules S1481 and
+// S1192) that SonarQube Cloud reports, so the crew can be demoed and tested
+// with no account and no network. Live mode uses src/sonar.js.
 const DECLARATION = /^(\s*)(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/;
+const QUOTED_LITERAL = /(["'])((?:\\.|(?!\1)[^\n\\])*)\1/g;
+const MIN_LITERAL_LENGTH = 10;
+const MIN_DUPLICATE_OCCURRENCES = 3;
 
 export function scanUnusedVariables(dir) {
   const issues = [];
@@ -29,6 +32,38 @@ export function scanUnusedVariables(dir) {
         });
       }
     });
+  }
+  return issues;
+}
+
+// SonarQube rule S1192: a quoted string literal of 10+ characters that
+// appears 3+ times in the same file should be hoisted into a constant.
+// Each flagged literal is reported once, at its first occurrence.
+export function scanDuplicateLiterals(dir) {
+  const issues = [];
+  for (const file of readdirSync(dir).filter((name) => name.endsWith(".js")).sort()) {
+    const lines = readFileSync(join(dir, file), "utf8").split("\n");
+    const firstLine = new Map();
+    const counts = new Map();
+    lines.forEach((line, index) => {
+      for (const match of line.matchAll(QUOTED_LITERAL)) {
+        const literal = match[2];
+        if (literal.length < MIN_LITERAL_LENGTH) continue;
+        if (!counts.has(literal)) firstLine.set(literal, index + 1);
+        counts.set(literal, (counts.get(literal) ?? 0) + 1);
+      }
+    });
+    for (const [literal, count] of counts) {
+      if (count < MIN_DUPLICATE_OCCURRENCES) continue;
+      issues.push({
+        key: `dup:${file}:${literal}`,
+        rule: "S1192",
+        file,
+        line: firstLine.get(literal),
+        name: literal,
+        message: `Define a constant instead of duplicating this literal "${literal}" ${count} times.`
+      });
+    }
   }
   return issues;
 }

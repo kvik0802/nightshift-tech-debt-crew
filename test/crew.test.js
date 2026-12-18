@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fixIssue } from "../src/fixer.js";
 import { farewell, greeting, welcomeBadge, welcomeCta, welcomeTitle } from "../src/greeting.js";
-import { scanUnusedVariables } from "../src/scanner.js";
+import { scanDuplicateLiterals, scanUnusedVariables } from "../src/scanner.js";
 import { fetchQualityGate, fetchSonarIssues } from "../src/sonar.js";
 import { runWorkflowOnce } from "../src/workflow.js";
 
@@ -35,6 +35,55 @@ test("offline scanner finds the seeded unused variables", () => {
   const issues = scanUnusedVariables(join(process.cwd(), "src"));
   assert.ok(issues.length >= 1, "expected at least one seeded issue");
   assert.ok(issues.every((issue) => issue.rule === "S1481"));
+});
+
+test("offline scanner finds the seeded duplicate string literals (S1192)", () => {
+  const issues = scanDuplicateLiterals(join(process.cwd(), "src"));
+  const seeded = issues.find((issue) => issue.name === "Welcome to the night shift");
+  assert.ok(seeded, "expected the seeded duplicate literal to be flagged");
+  assert.equal(seeded.rule, "S1192");
+  assert.equal(seeded.file, "greeting.js");
+  assert.equal(seeded.line, 13);
+  assert.ok(seeded.message.includes('"Welcome to the night shift"'));
+  assert.ok(issues.every((issue) => issue.rule === "S1192"));
+});
+
+test("duplicate-literal scanner flags only 10+ char literals used 3+ times in one file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nightshift-dupscan-"));
+  mkdirSync(join(dir, "src"), { recursive: true });
+  writeFileSync(
+    join(dir, "src", "sample.js"),
+    [
+      'export const a = "long duplicated literal here";',
+      "export const b = 'long duplicated literal here';",
+      'export const c = "long duplicated literal here";',
+      'export const d = "only twice a very long literal";',
+      'export const e = "only twice a very long literal";',
+      'export const f = "short one";',
+      "export const g = 'short one';",
+      'export const h = "short one";',
+      ""
+    ].join("\n")
+  );
+  // The same literal split across two files (2 + 1) must not be flagged.
+  writeFileSync(join(dir, "src", "other.js"), 'export const i = "only twice a very long literal";\n');
+  const issues = scanDuplicateLiterals(join(dir, "src"));
+  assert.equal(issues.length, 1);
+  const [issue] = issues;
+  assert.deepEqual(
+    { key: issue.key, rule: issue.rule, file: issue.file, line: issue.line, name: issue.name },
+    {
+      key: "dup:sample.js:long duplicated literal here",
+      rule: "S1192",
+      file: "sample.js",
+      line: 1,
+      name: "long duplicated literal here"
+    }
+  );
+  assert.equal(
+    issue.message,
+    'Define a constant instead of duplicating this literal "long duplicated literal here" 3 times.'
+  );
 });
 
 test("one workflow cycle fixes exactly one issue and records it once", async () => {
