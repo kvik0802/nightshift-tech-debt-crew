@@ -47,18 +47,25 @@ export function fixIssue(issue, { baseDir = ROOT, env = process.env, simulateHan
 }
 
 function fixDuplicateLiteral(target, issue) {
-  const literal = /"([^"]+)"/.exec(issue.message || "")?.[1];
+  // Prefer the structured name: the message quotes the literal, which may
+  // itself contain quotes (e.g. HTML fragments), so parsing it is unreliable.
+  const literal = issue.name || /"([^"]+)"/.exec(issue.message || "")?.[1];
   if (!literal) return { mode: "none", status: "skipped", reason: "could not read the duplicated literal; left for a human" };
   const text = readFileSync(target, "utf8");
-  const quoted = `"${literal}"`;
-  if ((text.split(quoted).length - 1) <= 1) return { mode: "deterministic", status: "already-fixed" };
+  // Count the bare literal (it may appear in single or double quotes), and
+  // only rewrite whole quoted occurrences so substrings are left alone.
+  if ((text.split(literal).length - 1) <= 1) return { mode: "deterministic", status: "already-fixed" };
   let constantName = "DUPLICATED_LITERAL";
   let suffix = 0;
   while (text.includes(`const ${constantName}`)) {
     suffix += 1;
     constantName = `DUPLICATED_LITERAL_${suffix}`;
   }
-  const next = `const ${constantName} = ${quoted};\n${text.replaceAll(quoted, constantName)}`;
+  const replaced = text.split(`"${literal}"`).join(constantName).split(`'${literal}'`).join(constantName);
+  if ((replaced.split(literal).length - 1) >= (text.split(literal).length - 1)) {
+    return { mode: "none", status: "skipped", reason: "literal is not quoted as a whole string; left for a human" };
+  }
+  const next = `const ${constantName} = ${JSON.stringify(literal)};\n${replaced}`;
   writeFileSync(target, next, "utf8");
   return { mode: "deterministic", status: "fixed" };
 }

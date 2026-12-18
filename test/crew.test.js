@@ -31,6 +31,33 @@ test("fixer hoists a duplicated literal into a constant (S1192)", () => {
   assert.equal((fixed.match(/"night shift rules"/g) ?? []).length, 1);
 });
 
+test("fixer hoists a literal containing quotes, even in single quotes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nightshift-quoted-"));
+  mkdirSync(join(dir, "src"), { recursive: true });
+  const literal = '<div class="count"><b>';
+  writeFileSync(
+    join(dir, "src", "sample.js"),
+    [`const a = '${literal}';`, `const b = '${literal}';`, `const c = '${literal}';`, ""].join("\n")
+  );
+  const result = fixIssue(
+    {
+      key: "q1",
+      rule: "javascript:S1192",
+      file: "sample.js",
+      line: 1,
+      name: literal,
+      message: `Define a constant instead of duplicating this literal "${literal}" 3 times.`
+    },
+    { baseDir: dir }
+  );
+  assert.equal(result.status, "fixed");
+  const fixed = readFileSync(join(dir, "src", "sample.js"), "utf8");
+  // Constant declared once + three uses; the raw literal is fully gone.
+  assert.equal((fixed.match(/DUPLICATED_LITERAL/g) ?? []).length, 4);
+  assert.equal((fixed.split(literal).length - 1), 0);
+  assert.match(fixed, /const DUPLICATED_LITERAL = "<div class=\\"count\\"><b>";/);
+});
+
 test("offline scanner finds unused variables in a sample file", () => {
   const dir = mkdtempSync(join(tmpdir(), "nightshift-scan-"));
   mkdirSync(join(dir, "src"), { recursive: true });

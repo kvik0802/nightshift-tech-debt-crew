@@ -1,0 +1,73 @@
+{
+  "completedKeys": [
+    "dup:dashboard.js:<div class=\"count\"><b>"
+  ],
+  "fixed": [
+    {
+      "key": "local:greeting.js:unusedTempOne",
+      "at": "2026-12-18T18:46:41.871Z",
+      "mode": "deterministic",
+      "file": "greeting.js",
+      "rule": "S1481"
+    },
+    {
+      "key": "local:greeting.js:unusedTempTwo",
+      "at": "2026-12-18T18:47:42.984Z",
+      "mode": "deterministic",
+      "file": "greeting.js",
+      "rule": "S1481"
+    },
+    {
+      "key": "local:greeting.js:unusedTempThree",
+      "at": "2026-12-18T18:48:43.390Z",
+      "mode": "deterministic",
+      "file": "greeting.js",
+      "rule": "S1481"
+    },
+    {
+      "key": "local:greeting.js:unusedTempFour",
+      "at": "2026-12-18T18:49:44.101Z",
+      "mode": "deterministic",
+      "file": "greeting.js",
+      "rule": "S1481"
+    },
+    {
+      "key": "dup:dashboard.js:<div class=\"count\"><b>",
+      "at": "2026-12-18T18:50:44.549Z",
+      "mode": "deterministic",
+      "file": "dashboard.js",
+      "rule": "S1192"
+    },
+    {
+      "key": "dup:fixer.js:deterministic",
+      "at": "2026-12-18T18:51:44.917Z",
+      "mode": "deterministic",
+      "file": "fixer.js",
+      "rule": "S1192"
+    },
+    {
+      "key": "dup:fixer.js:already-fixed",
+      "at": "2026-12-18T18:52:45.278Z",
+      "mode": "deterministic",
+      "file": "fixer.js",
+      "rule": "S1192"
+    },
+    {
+      "key": "dup:greeting.js:Welcome to the night shift",
+      "at": "2026-12-18T18:53:46.076Z",
+      "mode": "deterministic",
+      "file": "greeting.js",
+      "rule": "S1192"
+    },
+    {
+      "key": "dup:dashboard.js:<div class=\"count\"><b>",
+      "at": "2026-12-18T19:36:22.063Z",
+      "mode": "deterministic",
+      "file": "dashboard.js",
+      "rule": "S1192"
+    }
+  ],
+  "skippedKeys": [],
+  "skipped": [],
+  "startedAt": "2026-12-18T18:46:41.871Z"
+}
