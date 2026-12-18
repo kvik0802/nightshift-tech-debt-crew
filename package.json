@@ -1,0 +1,21 @@
+{
+  "name": "nightshift-tech-debt-crew",
+  "version": "1.0.0",
+  "description": "Omega agent crew that finds SonarQube issues overnight, fixes them with Tirion, verifies the quality gate, and leaves a morning report. Built for the WeMakeDevs Nightshift hackathon.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node src/nightLoop.js",
+    "demo": "node src/nightLoop.js --once",
+    "crash-demo": "node scripts/crashDemo.mjs",
+    "test": "node --test test/crew.test.js"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "^1.5.0",
+    "@future-agi/omega-memory": "^1.5.0",
+    "@future-agi/omega-sdk": "^1.5.0"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

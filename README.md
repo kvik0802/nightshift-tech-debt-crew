@@ -1,0 +1,107 @@
+# 🌙 Nightshift Tech-Debt Crew
+
+**Built for the [WeMakeDevs Nightshift hackathon](https://www.wemakedevs.org/hackathons/nightshift) (Dec 17–23, 2026) — sponsored by Sonar & Future AGI.**
+**Prizes targeted: Best use of both tools ($1,500) + Best Morning Report (AirPods 5).**
+
+In one line: *while you sleep, a small crew of Omega agents finds SonarQube code-quality issues, hands each fix to Tirion, re-verifies it, and leaves you a morning report. Nothing merges until SonarQube's quality gate passes.*
+
+## The chore it owns
+
+Every team has them: dead variables, tiny code smells, and lint debt nobody wants to spend a Friday evening on. Our crew takes the **SonarQube tech-debt night shift**:
+
+```
+ sleep ──▶ ┌────────┐  issues   ┌────────┐  patch   ┌─────────┐
+           │ SCOUT  │──────────▶│ FIXER  │─────────▶│ VERIFIER│
+           │ reads  │  handoff  │ Tirion │          │ re-scan │
+           │ Sonar  │           │ head-  │          │ + gate  │
+           └────────┘           └────────┘          └────┬────┘
+              ▲         checkpoint saved after every step │
+              └───────────────────────────────────────────┘
+                    ▶ 07:00 Morning Report ◀
+```
+
+1. **Scout** (Omega `toolStep`) — reads open issues from **SonarQube Cloud** (`/api/issues/search`). With no Sonar credentials it runs an offline scan for the same rule (S1481 unused variables) so judges can re-run it anywhere.
+2. **Fixer** (Omega `toolStep`) — hands the issue to **Tirion headlessly** (`tirion --prompt …`, the Omega cookbook Recipe 52 pattern) when `TIRION_ENABLED=1`. If Tirion/a model is unavailable it falls back to a deterministic, idempotent safe-fix — and **logs that honestly** instead of pretending.
+3. **Verifier** (Omega `toolStep`) — re-scans, records the fix idempotently in `runs/state.json`, and (live mode) checks the SonarQube quality gate.
+4. **Report writer** (Omega `agentStep`) — writes the morning report from the verified facts. Uses a live model when `OMEGA_LIVE_MODEL` is set, otherwise Omega's scripted model.
+
+This is the hackathon's **"Best"** integration tier: Omega agents read SonarQube results and act on them, every code change goes through Tirion, and nothing is treated as done until verification passes.
+
+## Crash-proof by construction (the pull-the-plug test)
+
+Following Omega cookbook **Recipe 39**, an `AgentWorkflowRunner` saves an atomic checkpoint (`runs/checkpoints.json`, temp-file + rename) after **every** step. Kill the process mid-job and restart: completed steps are *not* repeated, the in-flight step re-runs under its idempotency key (`fix-<issueKey>`), and the fix is applied exactly once.
+
+```bash
+npm run crash-demo
+# 🔌 Pulling the plug mid-fix (SIGKILL)...
+# ▶ Resuming from saved checkpoint...
+# ✅ PASS: resumed from checkpoint, finished work was not repeated.
+```
+
+## Run it
+
+Prereqs: Node.js ≥ 22.18 (`node --version`), npm.
+
+```bash
+npm install
+npm test          # behaviour tests + one full crew cycle on a temp copy
+npm run demo      # one cycle against this repo (fixes one issue)
+npm start         # the real night shift: runs unattended for NIGHT_HOURS (default 6)
+npm run crash-demo  # pull-the-plug test
+```
+
+Night-shift behaviour: the loop runs one workflow cycle per issue, appends a timestamped heartbeat to `runs/nightshift.log` every `POLL_INTERVAL_MS`, and rewrites `runs/morning-report.md` after every cycle. **Leave the machine plugged in and disable sleep** for the ≥6-hour run. Resuming after a crash: `node src/nightLoop.js --resume`.
+
+### Live SonarQube + Tirion mode
+
+1. Create the project (below), push this repo to GitHub as **public**.
+2. Copy `.env.example` → `.env`, set `SONAR_TOKEN` (SonarQube Cloud → My Account → Security → Tokens) and `SONAR_PROJECT_KEY`.
+3. Install Tirion, sign in with a model provider, set `TIRION_ENABLED=1`.
+4. `npm start` — Scout now reads real SonarQube issues; Verifier reports the real quality-gate status.
+
+## Created on SonarQube Cloud — steps taken
+
+1. Signed up at https://www.sonarsource.com/products/sonarsource/sonarqube/cloud/signup-free/ with GitHub (free for public repos).
+2. Imported this repository; ran the first analysis on `main`.
+3. Confirmed the project key and Quality Gate URL — *add your links here before submitting:*
+   - SonarQube project: _TODO: paste URL_
+   - Quality gate on `main`: _TODO: Passing_
+
+> The demo seeds a handful of unused-variable smells in `src/greeting.js` (rule S1481). The crew fixes them one per cycle; once merged, the gate passes on clean code. Tests in `test/crew.test.js` pin real behaviour so a bad fix fails verification.
+
+## Built with Tirion — build log
+
+_Record the real Tirion sessions used to build this project here (date, prompt, what it produced). Judges score "Tirion central to how the project was built" — evidence beats claims. Suggested session: open this folder in Tirion, paste the starter prompt from the hackathon resources page, then have Tirion build `src/report.js` / extend the scanner, committing each step._
+
+| Date | Tirion prompt (short) | Commits produced |
+|---|---|---|
+| _TODO_ | _e.g. "Add a duplicate-literal detector to the scanner…"_ | _TODO_ |
+
+## Submission checklist (hackathon rules)
+
+- [ ] Public GitHub repo, created during Dec 17–23, MIT license, no secrets committed
+- [ ] SonarQube Cloud **quality gate passing on `main`** (default gate, unmodified)
+- [ ] `runs/nightshift.log` shows ≥6 hours unattended (start the run early — see timeline below)
+- [ ] `npm run crash-demo` passes; also shown manually in the demo video
+- [ ] Demo video ≤ 3 min: Tirion building → agents working → pull-the-plug → morning report
+- [ ] Feedback form (Tirion + Omega) filled; Omega repo ⭐ starred (HomeView draw)
+- [ ] X + LinkedIn posts tagging @SonarSource, @FutureAGI_, @WeMakeDevs (Keychron bonus)
+
+## Suggested timeline (Dec 18–23)
+
+| Day | Do this |
+|---|---|
+| Dec 18 | ⭐ Star Omega · register · install Tirion + sign in · push repo · import to SonarQube Cloud |
+| Dec 19 | Tirion build session (record it) · `npm test` + `npm run demo` green |
+| Dec 20 | `npm run crash-demo` green · rehearse the 3-min demo |
+| Dec 20 night / Dec 21 | **Start the 6-hour night run** (machine plugged in, sleep disabled) |
+| Dec 22 | Review morning report, merge fixes, confirm gate ✅ · record final demo · social posts |
+| Dec 23 | Submit before **23:59 IST** — repo, SonarQube link, log, video, feedback form |
+
+## Tech notes / honesty box
+
+- Omega packages used: `@future-agi/omega-core` (+ `/testing` for the scripted model), `@future-agi/omega-sdk`, `@future-agi/omega-memory` — all from the `@future-agi` scope, per the hackathon prompt.
+- The deterministic fallback fixer exists so judges can re-run the pull-the-plug test with no model key; every use is logged (`mode: "deterministic"` vs `"tirion"` in `runs/state.json`).
+- Offline mode scans for S1481 only; live mode fixes whatever SonarQube returns that matches a known-safe pattern, and leaves anything else open for a human — the report says so.
+
+Made with 🌙 by a crew that works while you sleep.
