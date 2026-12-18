@@ -95,7 +95,10 @@ export function nightShiftWorkflow(model, baseDir) {
 }
 
 async function currentIssues(baseDir) {
-  if (sonarConfigured()) return fetchSonarIssues();
+  // CREW_SOURCE=local forces the offline scan even when SonarQube is
+  // configured (useful for a night run that should work on local debt while
+  // the Verifier still reports the live quality gate). Default: auto.
+  if (sonarConfigured() && process.env.CREW_SOURCE !== "local") return fetchSonarIssues();
   const srcDir = join(baseDir, "src");
   return [...scanUnusedVariables(srcDir), ...scanDuplicateLiterals(srcDir)];
 }
