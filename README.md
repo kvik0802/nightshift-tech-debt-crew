@@ -1,8 +1,8 @@
 # 🌙 Nightshift Tech-Debt Crew
 
-**Built for the [WeMakeDevs Nightshift hackathon](https://www.wemakedevs.org/hackathons/nightshift) (Dec 17–23, 2026), sponsored by Sonar and Future AGI.**
+A small crew of Omega agents that finds code-quality issues overnight, fixes the safe ones (via Tirion when enabled, otherwise a deterministic safe-fix), re-verifies each fix against tests and the live SonarQube quality gate, and leaves you a morning report. Nothing is recorded as "done" until verification passes, and anything unsafe is parked for a human.
 
-In one line: *while you sleep, a small crew of Omega agents finds code-quality issues, fixes the safe ones (via Tirion when enabled, otherwise a deterministic safe-fix), re-verifies each fix against tests and the live SonarQube quality gate, and leaves you an honest morning report. Nothing is recorded as "done" until verification passes, and anything unsafe is parked for a human.*
+The sections below explain what each agent does and how to run the crew.
 
 ## The chore it owns
 
