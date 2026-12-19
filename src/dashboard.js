@@ -137,6 +137,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;ma
 </div>
 </main>
 <script>
+const DUPLICATED_LITERAL = '<div class="count"><b>';
 async function tick(){
   const s = await (await fetch('/api/status')).json();
   document.getElementById('mode').textContent = s.mode === 'live-sonar' ? 'LIVE · SonarQube Cloud' : 'OFFLINE DEMO MODE';
