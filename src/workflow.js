@@ -184,6 +184,10 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
         // it recurse into real Tirion calls (which would blow the timeout
         // and falsely reject otherwise-good fixes).
         testEnv.TIRION_ENABLED = "0";
+        // Keep the suite offline/deterministic regardless of host .env:
+        // a configured SonarQube token would flip dashboard gate assertions.
+        delete testEnv.SONAR_TOKEN;
+        delete testEnv.SONAR_PROJECT_KEY;
         const run = spawnSync(process.execPath, ["--test", ...testFiles], {
           cwd: baseDir,
           encoding: "utf8",

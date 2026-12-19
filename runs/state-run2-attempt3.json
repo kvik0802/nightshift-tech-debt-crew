@@ -1,0 +1,18 @@
+{
+  "completedKeys": [],
+  "fixed": [],
+  "skippedKeys": [
+    "local:greeting.js:unusedTempOne"
+  ],
+  "skipped": [
+    {
+      "key": "local:greeting.js:unusedTempOne",
+      "at": "2026-12-19T19:10:53.877Z",
+      "file": "greeting.js",
+      "rule": "S1481",
+      "reason": "test suite failed after fix; change reverted"
+    }
+  ],
+  "pendingVerification": null,
+  "startedAt": "2026-12-19T19:10:47.330Z"
+}
