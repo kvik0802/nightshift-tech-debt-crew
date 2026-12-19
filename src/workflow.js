@@ -174,7 +174,8 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
         existsSync(join(baseDir, file))
       );
       let testsPassed = true;
-      if (testFiles.length > 0) {
+      // Only spend a suite run when a fix is actually staged for verification.
+      if (pending && testFiles.length > 0) {
         // Strip NODE_TEST_* so a verifier spawned under an outer test runner
         // does not inherit its reporting context and skip the inner suite.
         const testEnv = { ...process.env };
