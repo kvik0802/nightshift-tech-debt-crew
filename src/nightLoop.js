@@ -30,6 +30,7 @@ function extractReport(result) {
 function writeMorningReport(result) {
   ensureRunsDir(baseDir);
   const state = loadState(baseDir);
+  const uniqueFixed = [...new Map(state.fixed.map((entry) => [entry.key, entry])).values()];
   const body = [
     `# 🌙 Morning report — ${new Date().toISOString()}`,
     "",
@@ -37,8 +38,8 @@ function writeMorningReport(result) {
     "",
     "## Honest details",
     "",
-    `- Issues fixed (cumulative): ${state.fixed.length}`,
-    ...state.fixed.map((entry) => `- ${entry.key} via ${entry.mode} at ${entry.at}`),
+    `- Issues fixed (cumulative): ${uniqueFixed.length}`,
+    ...uniqueFixed.map((entry) => `- ${entry.key} via ${entry.mode} at ${entry.at}`),
     "- Woohooing aside: anything the crew could not fix safely was left open for a human. Check runs/nightshift.log.",
     ""
   ].join("\n");

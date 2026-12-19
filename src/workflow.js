@@ -54,7 +54,8 @@ function scriptedReportModel(baseDir) {
           open = -1;
         }
       }
-      const fixedLines = state.fixed.map((entry) => `- ✅ fixed ${entry.key} via ${entry.mode ?? "unknown"}`);
+      const uniqueFixed = [...new Map(state.fixed.map((entry) => [entry.key, entry])).values()];
+      const fixedLines = uniqueFixed.map((entry) => `- ✅ fixed ${entry.key} via ${entry.mode ?? "unknown"}`);
       const skippedLines = (state.skipped ?? []).map((entry) => `- 🧍 left for you: ${entry.key} (${entry.reason ?? "not safe to auto-fix"})`);
       return [
         "🌙 Morning report from your night-shift crew",
