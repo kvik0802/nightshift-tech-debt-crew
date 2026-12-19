@@ -36,15 +36,17 @@ if (files.length === 0) {
   return;
 }
 
+const cleanOneLine = (v) => String(v ?? "").replace(/[\r\n\t]+/g, " ").slice(0, 200);
+
 const state = existsSync("runs/state.json") ? JSON.parse(readFileSync("runs/state.json", "utf8")) : { fixed: [] };
 const uniqueFixed = [...new Map((state.fixed ?? []).map((entry) => [entry.key, entry])).values()];
 console.log(`Verified fixes recorded: ${uniqueFixed.length}`);
-for (const entry of uniqueFixed) console.log(`  - ${entry.key} via ${entry.mode}`);
-console.log(`Changed src files:\n${files.map((f) => `  - ${f}`).join("\n")}`);
+for (const entry of uniqueFixed) console.log(`  - ${cleanOneLine(entry.key)} via ${cleanOneLine(entry.mode)}`);
+console.log(`Changed src files:\n${files.map((f) => `  - ${cleanOneLine(f)}`).join("\n")}`);
 
 if (sonarConfigured()) {
   const gate = await fetchQualityGate();
-  console.log(`SonarQube quality gate: ${gate}`);
+  console.log(`SonarQube quality gate: ${cleanOneLine(gate)}`);
   if (gate !== "OK" && execute) {
     console.error("Gate is not OK — refusing to open the PR. Fix the gate first (or re-run without --execute to inspect).");
     process.exitCode = 1;
