@@ -7,6 +7,7 @@ import { fixIssue } from "../src/fixer.js";
 import { farewell, greeting, welcomeBadge, welcomeCta, welcomeTitle } from "../src/greeting.js";
 import { scanDuplicateLiterals, scanUnusedVariables } from "../src/scanner.js";
 import { failingTestIssues } from "../src/testScout.js";
+import { defensePostcheck, defensePrecheck } from "../src/defense.js";
 import { fetchQualityGate, fetchSonarIssues } from "../src/sonar.js";
 import { runWorkflowOnce } from "../src/workflow.js";
 
@@ -169,6 +170,36 @@ test("test scout flags failing tests as TEST issues mapped to source files", () 
   assert.equal(issues.length, 1);
   assert.equal(issues[0].rule, "TEST");
   assert.equal(issues[0].file, "buggy-demo.js");
+});
+
+test("defense precheck blocks sensitive files, traversal, and an open circuit breaker", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nightshift-defense-"));
+  mkdirSync(join(dir, "runs"), { recursive: true });
+  const sensitive = defensePrecheck({ baseDir: dir, issue: { file: ".env", rule: "S1481", name: "x" } });
+  assert.equal(sensitive.allowed, false);
+  const traversal = defensePrecheck({ baseDir: dir, issue: { file: "../outside.js", rule: "S1481", name: "x" } });
+  assert.equal(traversal.allowed, false);
+  const clean = defensePrecheck({ baseDir: dir, issue: { file: "sample.js", rule: "S1481", name: "x" } });
+  assert.equal(clean.allowed, true);
+  writeFileSync(join(dir, "runs", "state.json"), JSON.stringify({ defenseFailures: 3 }));
+  const tripped = defensePrecheck({ baseDir: dir, issue: { file: "sample.js", rule: "S1481", name: "x" } });
+  assert.equal(tripped.allowed, false);
+  assert.match(tripped.reasons.join("; "), /circuit breaker/);
+});
+
+test("defense postcheck blocks secrets, dangerous code, and oversized changes", () => {
+  const before = "export const a = 1;\n";
+  const withSecret = defensePostcheck({ beforeText: before, afterText: before + "export const t = 'SONAR_TOKEN=abcdef123456';\n" });
+  assert.equal(withSecret.allowed, false);
+  const withEval = defensePostcheck({ beforeText: before, afterText: before + "eval('1+1');\n" });
+  assert.equal(withEval.allowed, false);
+  const oversized = defensePostcheck({
+    beforeText: before,
+    afterText: before + Array.from({ length: 90 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n"
+  });
+  assert.equal(oversized.allowed, false);
+  const clean = defensePostcheck({ beforeText: before, afterText: "export const a = 2;\n" });
+  assert.equal(clean.allowed, true);
 });
 
 test("verifier reverts a fix and parks it when the test suite fails", async () => {

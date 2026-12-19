@@ -9,20 +9,17 @@ The sections below explain what each agent does and how to run the crew.
 Every team has them: dead variables, tiny code smells, and lint debt nobody wants to spend a Friday evening on. Our crew takes the **SonarQube tech-debt night shift**:
 
 ```
- sleep ──▶ ┌────────┐  issues   ┌────────┐  patch   ┌─────────┐
-           │ SCOUT  │──────────▶│ FIXER  │─────────▶│ VERIFIER│
-           │ reads  │  handoff  │ Tirion │          │ re-scan │
-           │ Sonar  │           │ head-  │          │ + gate  │
-           └────────┘           └────────┘          └────┬────┘
-              ▲         checkpoint saved after every step │
-              └───────────────────────────────────────────┘
-                    ▶ 07:00 Morning Report ◀
+ sleep ──▶ SCOUT ──▶ 🛡️ DEFENDER ──▶ FIXER (Tirion) ──▶ VERIFIER ──▶ ☀️ Morning Report
+              ▲            │                  │               │
+              └──────── checkpoint saved after every step ────┘
+               (tests + defense re-check + SonarQube gate)
 ```
 
-1. **Scout** (Omega `toolStep`) — reads open issues from **SonarQube Cloud** (`/api/issues/search`) in live mode. In offline mode (`CREW_SOURCE=local`) it runs the built-in scanners for the same families of rules — **S1481** (unused variables) and **S1192** (duplicated string literals) — so judges can re-run it with no account and no network.
-2. **Fixer** (Omega `toolStep`) — when `TIRION_ENABLED=1`, hands the issue to **Tirion headlessly** (`tirion --prompt …`, Omega cookbook Recipe 52 pattern, resolved by absolute path with no shell per S4036). Otherwise it applies a deterministic, idempotent safe-fix for known patterns — and **logs which mode was used** (`tirion` vs `deterministic` in `runs/state.json`) instead of pretending. This is what the submitted 6-hour run used: deterministic fixes, each verified, with the live SonarQube gate checked every cycle. The headless Tirion path (`tirion --access workspace --prompt …`, absolute exe path, no shell) was additionally live-verified end-to-end on 2026-12-19 in a temp workspace: Scout → Fixer via Tirion → Verifier (full test suite) → recorded with `mode: "tirion"`.
-3. **Verifier** (Omega `toolStep`) — re-scans, records the fix idempotently in `runs/state.json` (completed issues are never re-done after a restart), and checks the live SonarQube quality gate. Only verified fixes are recorded as done; the maintainer reviews and commits the fixes in the morning — nothing auto-merges unattended.
-4. **Report writer** (Omega `agentStep`) — writes the morning report from the verified facts (fixed list, parked-for-a-human list, remaining count, gate status). Uses a live model when `OMEGA_LIVE_MODEL` is set, otherwise Omega's scripted model — the submitted run used the scripted writer for reliability (no per-minute API quota burn during a 6-hour unattended loop).
+1. **Scout** (Omega `toolStep`) — reads open issues from **SonarQube Cloud** (`/api/issues/search`) in live mode. In offline mode (`CREW_SOURCE=local`) it runs the built-in scanners for the same families of rules — **S1481** (unused variables) and **S1192** (duplicated string literals) — plus a failing-test scout that maps failing tests to their source file as `TEST` issues (fixable via Tirion; parked otherwise) — so judges can re-run it with no account and no network.
+2. **Defender** (Omega `toolStep`) — the crew's immune system, as its own stage. *Before* any edit it checks path containment (target must stay inside `src/`), refuses sensitive files (`.env`, secrets, credentials, keys), and honours a **circuit breaker**: after 3 consecutive verification failures it blocks new fixes and parks the queue for a human. *After* the fix, the Verifier re-runs the defense on the actual diff — introduced secret-like content, dangerous patterns (`eval`, `shell: true`, dynamic `Function`), or oversized changes (>80 lines) are rejected and the original file is restored.
+3. **Fixer** (Omega `toolStep`) — when `TIRION_ENABLED=1`, hands the issue to **Tirion headlessly** (`tirion --access workspace --prompt …`, Omega cookbook Recipe 52 pattern, resolved by absolute path with no shell per S4036; if Tirion edits the file but times out on follow-up git/test loops, the change is still credited to Tirion when the issue is resolved). Otherwise it applies a deterministic, idempotent safe-fix for known patterns — and **logs which mode was used** (`tirion` vs `deterministic` in `runs/state.json`) instead of pretending. The first submitted 6-hour run used deterministic fixes; the Tirion path was live-verified end-to-end on 2026-12-19 (temp-workspace cycle recorded with `mode: "tirion"`, full test suite green) and used for the second run's fixes.
+4. **Verifier** (Omega `toolStep`) — runs the full test suite, re-scans, re-checks the diff with the Defender, records the fix idempotently in `runs/state.json` (completed issues are never re-done after a restart), and checks the live SonarQube quality gate. Only verified fixes are recorded as done; failed verification restores the original file and parks the issue. The maintainer reviews and commits in the morning (or opens a PR with `npm run submit-pr`, which refuses unless the gate is OK) — nothing auto-merges unattended.
+5. **Report writer** (Omega `agentStep`) — writes the morning report from the verified facts (fixed list, parked-for-a-human list, remaining count, gate status). Uses a live model when `OMEGA_LIVE_MODEL` is set, otherwise Omega's scripted model — the submitted runs used the scripted writer for reliability (no per-minute API quota burn during a 6-hour unattended loop).
 
 How the tools work together: this project was **built with Tirion** (two recorded sessions, logged below), its agents **run on Omega**, and at runtime the crew reads **SonarQube** results and acts on them, with the Verifier gating every fix on re-scan + quality gate.
 

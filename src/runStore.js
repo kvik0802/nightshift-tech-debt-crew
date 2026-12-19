@@ -30,7 +30,7 @@ export function readEffects(baseDir = process.cwd()) {
 
 export function loadState(baseDir = process.cwd()) {
   const file = join(baseDir, RUNS_DIR, STATE_FILE);
-  const empty = { completedKeys: [], fixed: [], skippedKeys: [], skipped: [], pendingVerification: null, startedAt: new Date().toISOString() };
+  const empty = { completedKeys: [], fixed: [], skippedKeys: [], skipped: [], pendingVerification: null, defenseDecision: null, defenseFailures: 0, startedAt: new Date().toISOString() };
   if (!existsSync(file)) return empty;
   return { ...empty, ...JSON.parse(readFileSync(file, "utf8")) };
 }
@@ -60,6 +60,13 @@ export function recordSkipped(baseDir, issueKey, detail = {}) {
 export function savePendingVerification(baseDir, pending) {
   const state = loadState(baseDir);
   state.pendingVerification = pending;
+  saveState(baseDir, state);
+  return state;
+}
+
+export function saveDefenseState(baseDir, patch) {
+  const state = loadState(baseDir);
+  Object.assign(state, patch);
   saveState(baseDir, state);
   return state;
 }

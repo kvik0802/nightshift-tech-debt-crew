@@ -76,6 +76,7 @@ export function readStatus(baseDir = process.cwd()) {
     mode: sonarConfigured() ? "live-sonar" : "offline-demo",
     agents: {
       scout: agentFromLog(log, "Scout:"),
+      defender: agentFromLog(log, "Defender:"),
       fixer: inFlight
         ? { status: "WORKING", detail: `Fixing ${lastFixer.issueKey}`, at: lastFixer.at }
         : agentFromLog(log, "Fixer:"),
@@ -148,10 +149,10 @@ const DUPLICATED_LITERAL = '<div class="count"><b>';
 async function tick(){
   const s = await (await fetch('/api/status')).json();
   document.getElementById('mode').textContent = s.mode === 'live-sonar' ? 'LIVE · SonarQube Cloud' : 'OFFLINE DEMO MODE';
-  const defs = [['scout','🔭 SCOUT','Reads SonarQube issues'],['fixer','🛠️ FIXER','Hands fix to Tirion'],['verifier','✅ VERIFIER','Re-checks + quality gate']];
+  const defs = [['scout','🔭 SCOUT','Reads SonarQube issues'],['defender','🛡️ DEFENDER','Blocks unsafe fixes'],['fixer','🛠️ FIXER','Hands fix to Tirion'],['verifier','✅ VERIFIER','Re-checks + quality gate']];
   document.getElementById('pipe').innerHTML = defs.map(([k,t,r],i)=>{
     const a = s.agents[k];
-    const arrow = i < 2 ? '<div class="arrow">➜</div>' : '';
+    const arrow = i < defs.length - 1 ? '<div class="arrow">➜</div>' : '';
     const cls = a.status === 'WORKING' ? 'working' : (a.status === 'IDLE' ? 'idle' : '');
     return '<div class="card '+cls+'"><h2>'+t+'</h2><div class="role">'+r+'</div><span class="badge">'+a.status+'</span><div class="detail">'+a.detail+'</div></div>'+arrow;
   }).join('');

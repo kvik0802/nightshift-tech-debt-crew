@@ -19,7 +19,8 @@ import { fixIssue } from "./fixer.js";
 import { scanDuplicateLiterals, scanUnusedVariables } from "./scanner.js";
 import { failingTestIssues } from "./testScout.js";
 import { fetchQualityGate, fetchSonarIssues, sonarConfigured } from "./sonar.js";
-import { appendEffect, appendLog, loadState, recordCompleted, recordSkipped, savePendingVerification } from "./runStore.js";
+import { defensePostcheck, defensePrecheck } from "./defense.js";
+import { appendEffect, appendLog, loadState, recordCompleted, recordSkipped, saveDefenseState, savePendingVerification } from "./runStore.js";
 
 const CHECKPOINT_FILE = "checkpoints.json";
 
@@ -87,6 +88,7 @@ export function nightShiftWorkflow(model, baseDir) {
     steps: [
       inputStep(),
       toolStep("scout", "scout_issues", {}),
+      toolStep("defender", "defense_scan", {}),
       toolStep("fixer", "fix_one_issue", { retry: { maxAttempts: 2, backoffMs: 50 } }),
       toolStep("verifier", "verify_fix", {}),
       agentStep("report", writerSpec(model, baseDir), {
@@ -124,6 +126,31 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
     }
   });
 
+  const defenseScan = tool({
+    name: "defense_scan",
+    description: "Defensive pre-check on the next pending issue: path containment, sensitive files, circuit breaker. Blocks unsafe fixes before any edit.",
+    inputSchema: {},
+    execute: async () => {
+      const state = loadState(baseDir);
+      const issues = await currentIssues(baseDir);
+      const issue = issues.find(
+        (candidate) => !state.completedKeys.includes(candidate.key) && !(state.skippedKeys ?? []).includes(candidate.key)
+      );
+      if (!issue) {
+        saveDefenseState(baseDir, { defenseDecision: { key: null, allowed: true, reasons: [], at: new Date().toISOString() } });
+        appendLog(baseDir, "Defender: nothing pending");
+        return { allowed: true, reasons: [] };
+      }
+      const verdict = defensePrecheck({ baseDir, issue });
+      saveDefenseState(baseDir, {
+        defenseDecision: { key: issue.key, allowed: verdict.allowed, reasons: verdict.reasons, at: new Date().toISOString() }
+      });
+      appendEffect(baseDir, { op: "defense-scan", issueKey: issue.key, allowed: verdict.allowed, reasons: verdict.reasons });
+      appendLog(baseDir, `Defender: ${verdict.allowed ? "ALLOW" : "BLOCK"} ${issue.key}${verdict.reasons.length ? ` (${verdict.reasons.join("; ")})` : ""}`);
+      return { issueKey: issue.key, allowed: verdict.allowed, reasons: verdict.reasons };
+    }
+  });
+
   const fixOneIssue = tool({
     name: "fix_one_issue",
     description: "Hand the first pending issue to Tirion (or the deterministic fallback) and apply the fix once.",
@@ -137,6 +164,14 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
       if (!issue) {
         appendLog(baseDir, "Fixer: nothing pending tonight");
         return { status: "no-pending" };
+      }
+      const decision = loadState(baseDir).defenseDecision;
+      if (decision && decision.key === issue.key && !decision.allowed) {
+        const reason = `defense blocked: ${decision.reasons.join("; ")}`;
+        recordSkipped(baseDir, issue.key, { file: issue.file, rule: issue.rule, reason });
+        appendEffect(baseDir, { op: "fixer-done", issueKey: issue.key, status: "skipped", mode: "defense" });
+        appendLog(baseDir, `Fixer: skipped ${issue.key} — ${reason}`);
+        return { issueKey: issue.key, status: "skipped", mode: "defense", reason };
       }
       const idempotencyKey = `fix-${issue.key}`;
       appendEffect(baseDir, { op: "fixer-started", issueKey: issue.key, idempotencyKey });
@@ -202,34 +237,41 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
         }
       }
       const issues = await currentIssues(baseDir);
+      let defense = { allowed: true, reasons: [] };
       if (pending) {
+        defense = defensePostcheck({ beforeText: pending.beforeText, afterText: pending.afterText });
         const stillPresent = issues.some((issue) => issue.key === pending.key);
-        if (testsPassed && !stillPresent) {
+        if (testsPassed && !stillPresent && defense.allowed) {
           recordCompleted(baseDir, pending.key, { mode: pending.mode, file: pending.file, rule: pending.rule });
-          appendLog(baseDir, `Verifier: verified ${pending.key} (tests pass, issue gone)`);
+          saveDefenseState(baseDir, { defenseFailures: 0 });
+          appendLog(baseDir, `Verifier: verified ${pending.key} (tests pass, defense pass, issue gone)`);
         } else {
           const target = join(baseDir, "src", pending.file.split("/").pop().split("\\").pop());
           if (pending.beforeText !== null && existsSync(target)) writeFileSync(target, pending.beforeText, "utf8");
-          recordSkipped(baseDir, pending.key, {
-            file: pending.file,
-            rule: pending.rule,
-            reason: !testsPassed ? "test suite failed after fix; change reverted" : "issue still present after fix; change reverted"
-          });
-          appendLog(baseDir, `Verifier: REJECTED ${pending.key} (${!testsPassed ? "tests failed" : "still present"}); original restored, parked for a human`);
+          const reason = !testsPassed
+            ? "test suite failed after fix; change reverted"
+            : !defense.allowed
+              ? `defense blocked after fix: ${defense.reasons.join("; ")}; change reverted`
+              : "issue still present after fix; change reverted";
+          recordSkipped(baseDir, pending.key, { file: pending.file, rule: pending.rule, reason });
+          const failures = (loadState(baseDir).defenseFailures ?? 0) + 1;
+          saveDefenseState(baseDir, { defenseFailures: failures });
+          appendLog(baseDir, `Verifier: REJECTED ${pending.key} (${reason}); original restored, parked for a human (defense failures: ${failures})`);
         }
         savePendingVerification(baseDir, null);
       }
       const state = loadState(baseDir);
       const gate = sonarConfigured() ? await fetchQualityGate().catch(() => "UNKNOWN") : "local-scan";
       const testsLabel = !pending ? "skip" : testsPassed ? "pass" : "fail";
-      const summary = `fixedCount=${state.fixed.length} openIssues=${issues.length} gate=${gate} tests=${testsLabel}`;
+      const defenseLabel = !pending ? "skip" : defense.allowed ? "pass" : "fail";
+      const summary = `fixedCount=${state.fixed.length} openIssues=${issues.length} gate=${gate} tests=${testsLabel} defense=${defenseLabel}`;
       appendLog(baseDir, `Verifier: ${summary}`);
       return { verified: true, openIssues: issues.length, gate, summary, testsPassed };
     }
   });
 
   const registry = new ToolRegistry();
-  for (const definition of [scoutIssues, fixOneIssue, verifyFix]) registry.register(definition);
+  for (const definition of [scoutIssues, defenseScan, fixOneIssue, verifyFix]) registry.register(definition);
   return registry;
 }
 
