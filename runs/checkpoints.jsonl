@@ -2861,3 +2861,9 @@
 {"phase":"after_superstep","superstep":4,"next":["final"]}
 {"phase":"after_superstep","superstep":5,"next":[]}
 {"phase":"finished","superstep":5,"next":[]}
+{"phase":"after_superstep","superstep":0,"next":["scout"]}
+{"phase":"after_superstep","superstep":1,"next":["fixer"]}
+{"phase":"after_superstep","superstep":2,"next":["verifier"]}
+{"phase":"after_superstep","superstep":0,"next":["scout"]}
+{"phase":"after_superstep","superstep":1,"next":["fixer"]}
+{"phase":"after_superstep","superstep":2,"next":["verifier"]}

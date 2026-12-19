@@ -1,0 +1,15 @@
+{
+  "completedKeys": [],
+  "fixed": [],
+  "skippedKeys": [],
+  "skipped": [],
+  "pendingVerification": {
+    "key": "dup:greeting.js:Welcome to the night shift",
+    "mode": "deterministic",
+    "file": "greeting.js",
+    "rule": "S1192",
+    "beforeText": "// A tiny module with a few deliberately seeded, safely-fixable SonarQube\r\n// code smells (unused local variables, rule S1481). The night crew's job is\r\n// to find and remove exactly these. Tests pin the real behaviour, so a fix\r\n// that breaks behaviour fails verification.\r\nexport function greeting(name) {\r\n  return `Hello, ${name}!`;\r\n}\r\n\r\nexport function welcomeBadge() {\r\n  return \"Welcome to the night shift\";\r\n}\r\n\r\nexport function welcomeTitle() {\r\n  return \"Welcome to the night shift\";\r\n}\r\n\r\nexport function welcomeCta() {\r\n  return \"Welcome to the night shift\";\r\n}\r\n\r\nexport function farewell(name) {\r\n  return `Goodbye, ${name}!`;\r\n}\r\n",
+    "afterText": "// A tiny module with a few deliberately seeded, safely-fixable SonarQube\r\n// code smells (unused local variables, rule S1481). The night crew's job is\r\n// to find and remove exactly these. Tests pin the real behaviour, so a fix\r\n// that breaks behaviour fails verification.\r\nexport function greeting(name) {\r\n  return `Hello, ${name}!`;\r\n}\r\n\r\nconst WELCOME_MSG = \"Welcome to the night shift\";\r\n\r\nexport function welcomeBadge() {\r\n  return WELCOME_MSG;\r\n}\r\n\r\nexport function welcomeTitle() {\r\n  return WELCOME_MSG;\r\n}\r\n\r\nexport function welcomeCta() {\r\n  return WELCOME_MSG;\r\n}\r\n\r\nexport function farewell(name) {\r\n  return `Goodbye, ${name}!`;\r\n}\r\n"
+  },
+  "startedAt": "2026-12-19T18:50:10.701Z"
+}
