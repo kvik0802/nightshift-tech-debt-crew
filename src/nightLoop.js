@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { appendLog, ensureRunsDir, loadState } from "./runStore.js";
 import { resumeWorkflowFromDisk, runWorkflowOnce } from "./workflow.js";
@@ -52,6 +52,10 @@ const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms)
 async function main() {
   ensureRunsDir(baseDir);
   appendLog(baseDir, `Night shift ${hangFixer ? "crash-demo child" : "started"} (once=${once}, hours=${hours}, poll=${pollMs}ms)`);
+  if (!hangFixer && !once) {
+    const deadlineAt = new Date(Date.now() + hours * 3600_000).toISOString();
+    writeFileSync(join(baseDir, "runs", "night.pid"), JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), deadlineAt }));
+  }
 
   if (hangFixer) {
     await runWorkflowOnce(baseDir, { hangFixer: true });
@@ -62,9 +66,17 @@ async function main() {
   let cycle = 0;
   for (;;) {
     cycle += 1;
-    const result = resume && cycle === 1
-      ? await resumeWorkflowFromDisk(baseDir)
-      : await runWorkflowOnce(baseDir);
+    let result;
+    if (resume && cycle === 1) {
+      try {
+        result = await resumeWorkflowFromDisk(baseDir);
+      } catch (resumeError) {
+        appendLog(baseDir, `resume failed (${resumeError.message}); starting fresh cycle`);
+        result = await runWorkflowOnce(baseDir);
+      }
+    } else {
+      result = await runWorkflowOnce(baseDir);
+    }
     appendLog(baseDir, `Cycle ${cycle} done: status=${result.status} fixedTotal=${loadState(baseDir).fixed.length}`);
     writeMorningReport(result);
     if (once) break;
@@ -76,6 +88,7 @@ async function main() {
     if (Date.now() >= deadline) break;
   }
   appendLog(baseDir, "Night shift ended. Morning report: runs/morning-report.md");
+  if (!hangFixer && !once) rmSync(join(baseDir, "runs", "night.pid"), { force: true });
 }
 
 main().catch((error) => {

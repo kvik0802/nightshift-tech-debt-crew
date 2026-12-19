@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { fixIssue } from "../src/fixer.js";
 import { farewell, greeting, welcomeBadge, welcomeCta, welcomeTitle } from "../src/greeting.js";
 import { scanDuplicateLiterals, scanUnusedVariables } from "../src/scanner.js";
+import { failingTestIssues } from "../src/testScout.js";
 import { fetchQualityGate, fetchSonarIssues } from "../src/sonar.js";
 import { runWorkflowOnce } from "../src/workflow.js";
 
@@ -152,6 +153,22 @@ test("one workflow cycle fixes exactly one issue and records it once", async () 
   const state = JSON.parse(readFileSync(join(dir, "runs", "state.json"), "utf8"));
   assert.equal(state.completedKeys.length, 1);
   assert.equal(state.fixed.length, 1);
+});
+
+test("test scout flags failing tests as TEST issues mapped to source files", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nightshift-testscout-"));
+  mkdirSync(join(dir, "src"), { recursive: true });
+  mkdirSync(join(dir, "test"), { recursive: true });
+  writeFileSync(join(dir, "src", "buggy-demo.js"), "export function calculateDiscount(price, percent) {\n  return price - percent;\n}\n");
+  writeFileSync(
+    join(dir, "test", "buggy-demo.test.js"),
+    "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { calculateDiscount } from \"../src/buggy-demo.js\";\ntest(\"discount\", () => assert.equal(calculateDiscount(1000, 10), 900));\n"
+  );
+  writeFileSync(join(dir, "package.json"), "{\"type\":\"module\"}\n");
+  const issues = failingTestIssues(dir);
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].rule, "TEST");
+  assert.equal(issues[0].file, "buggy-demo.js");
 });
 
 test("verifier reverts a fix and parks it when the test suite fails", async () => {

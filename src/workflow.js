@@ -17,6 +17,7 @@ import {
 import { createLiveModel, functionModel } from "@future-agi/omega-core/testing";
 import { fixIssue } from "./fixer.js";
 import { scanDuplicateLiterals, scanUnusedVariables } from "./scanner.js";
+import { failingTestIssues } from "./testScout.js";
 import { fetchQualityGate, fetchSonarIssues, sonarConfigured } from "./sonar.js";
 import { appendEffect, appendLog, loadState, recordCompleted, recordSkipped, savePendingVerification } from "./runStore.js";
 
@@ -102,7 +103,7 @@ async function currentIssues(baseDir) {
   // the Verifier still reports the live quality gate). Default: auto.
   if (sonarConfigured() && process.env.CREW_SOURCE !== "local") return fetchSonarIssues();
   const srcDir = join(baseDir, "src");
-  return [...scanUnusedVariables(srcDir), ...scanDuplicateLiterals(srcDir)];
+  return [...scanUnusedVariables(srcDir), ...scanDuplicateLiterals(srcDir), ...failingTestIssues(baseDir)];
 }
 
 export function createTools(baseDir, { hangFixer = false } = {}) {
@@ -220,7 +221,8 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
       }
       const state = loadState(baseDir);
       const gate = sonarConfigured() ? await fetchQualityGate().catch(() => "UNKNOWN") : "local-scan";
-      const summary = `fixedCount=${state.fixed.length} openIssues=${issues.length} gate=${gate} tests=${testsPassed ? "pass" : "fail"}`;
+      const testsLabel = !pending ? "skip" : testsPassed ? "pass" : "fail";
+      const summary = `fixedCount=${state.fixed.length} openIssues=${issues.length} gate=${gate} tests=${testsLabel}`;
       appendLog(baseDir, `Verifier: ${summary}`);
       return { verified: true, openIssues: issues.length, gate, summary, testsPassed };
     }

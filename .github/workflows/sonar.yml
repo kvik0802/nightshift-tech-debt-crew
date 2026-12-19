@@ -1,0 +1,28 @@
+name: SonarQube (CI-based analysis, manual)
+
+# Dormant by default (workflow_dispatch only): the project currently passes
+# its quality gate via SonarCloud Automatic Analysis. To switch to CI-based
+# analysis (full Sonar way profile incl. S1481/S1192 + coverage), follow
+# docs/SONAR_CI.md, then run this workflow manually or add push/PR triggers.
+on:
+  workflow_dispatch:
+
+jobs:
+  sonar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Coverage (lcov for SonarQube)
+        run: npm run coverage
+      - name: SonarQube Cloud analysis
+        uses: SonarSource/sonarcloud-github-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

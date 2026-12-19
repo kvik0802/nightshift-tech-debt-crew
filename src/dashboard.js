@@ -40,8 +40,15 @@ export function readStatus(baseDir = process.cwd()) {
 
   const fixerStarts = effects.filter((effect) => effect.op === "fixer-started");
   const fixerDones = effects.filter((effect) => effect.op === "fixer-done");
-  const inFlight = fixerStarts.length > fixerDones.length;
   const lastFixer = fixerStarts.at(-1);
+  const lastDone = fixerDones.at(-1);
+  // Time-based: a stale start from an archived/previous attempt must not
+  // pin the card to WORKING forever (counts can diverge across restarts).
+  const inFlight = Boolean(
+    lastFixer &&
+      (!lastDone || Date.parse(lastFixer.at) > Date.parse(lastDone.at)) &&
+      Date.now() - Date.parse(lastFixer.at) <= WORKING_WINDOW_MS
+  );
 
   let openIssues = 0;
   try {
