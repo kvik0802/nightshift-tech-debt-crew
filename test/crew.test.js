@@ -149,6 +149,27 @@ test("one workflow cycle fixes exactly one issue and records it once", async () 
   assert.equal(state.fixed.length, 1);
 });
 
+test("verifier reverts a fix and parks it when the test suite fails", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "nightshift-reject-"));
+  mkdirSync(join(dir, "src"), { recursive: true });
+  mkdirSync(join(dir, "test"), { recursive: true });
+  const sample = "export function hello(name) {\n  const unusedTemp = \"please-remove\";\n  return `Hello, ${name}!`;\n}\n";
+  writeFileSync(join(dir, "src", "sample.js"), sample);
+  // Deliberately wrong expectation: the suite fails before and after the fix,
+  // so the verifier must not record the fix as done and must restore the file.
+  writeFileSync(
+    join(dir, "test", "crew.test.js"),
+    "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { hello } from \"../src/sample.js\";\ntest(\"wrong expectation\", () => assert.equal(hello(\"Ada\"), \"Goodbye, Ada!\"));\n"
+  );
+  const result = await runWorkflowOnce(dir);
+  assert.equal(result.status, "succeeded");
+  assert.equal(readFileSync(join(dir, "src", "sample.js"), "utf8"), sample);
+  const state = JSON.parse(readFileSync(join(dir, "runs", "state.json"), "utf8"));
+  assert.equal(state.completedKeys.length, 0);
+  assert.equal(state.skippedKeys.length, 1);
+  assert.match(state.skipped[0].reason, /test suite failed/);
+});
+
 test("fixer parks unknown rules for a human instead of claiming success", () => {
   const dir = mkdtempSync(join(tmpdir(), "nightshift-fix-"));
   mkdirSync(join(dir, "src"), { recursive: true });

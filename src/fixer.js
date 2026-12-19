@@ -90,10 +90,13 @@ function fixWithTirion(issue, baseDir) {
   const prompt =
     `Fix SonarQube issue ${issue.rule} in src/${issue.file} line ${issue.line}: ${issue.message} ` +
     `Make the smallest possible change. Do not change behaviour.`;
-  const result = spawnSync(command, ["--prompt", prompt], {
+  const args = ["--access", "workspace"];
+  if (process.env.TIRION_BASE_MODEL) args.push("--build-base-model", process.env.TIRION_BASE_MODEL);
+  args.push("--prompt", prompt);
+  const result = spawnSync(command, args, {
     cwd: baseDir,
     encoding: "utf8",
-    timeout: 180_000,
+    timeout: 300_000,
     shell: false
   });
   if (result.error || result.status !== 0) return "unavailable";

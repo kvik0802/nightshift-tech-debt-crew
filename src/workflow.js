@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -17,7 +18,7 @@ import { createLiveModel, functionModel } from "@future-agi/omega-core/testing";
 import { fixIssue } from "./fixer.js";
 import { scanDuplicateLiterals, scanUnusedVariables } from "./scanner.js";
 import { fetchQualityGate, fetchSonarIssues, sonarConfigured } from "./sonar.js";
-import { appendEffect, appendLog, loadState, recordCompleted, recordSkipped } from "./runStore.js";
+import { appendEffect, appendLog, loadState, recordCompleted, recordSkipped, savePendingVerification } from "./runStore.js";
 
 const CHECKPOINT_FILE = "checkpoints.json";
 
@@ -138,9 +139,21 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
       }
       const idempotencyKey = `fix-${issue.key}`;
       appendEffect(baseDir, { op: "fixer-started", issueKey: issue.key, idempotencyKey });
+      const target = join(baseDir, "src", issue.file.split("/").pop().split("\\").pop());
+      const beforeText = existsSync(target) ? readFileSync(target, "utf8") : null;
       const result = await fixIssue(issue, { baseDir, simulateHang: hangFixer });
       if (result.status === "fixed" || result.status === "already-fixed") {
-        recordCompleted(baseDir, issue.key, { mode: result.mode, file: issue.file, rule: issue.rule });
+        // Stage for verification: the Verifier promotes this to completed
+        // only after re-scan + a passing test suite (restoring beforeText
+        // if verification fails).
+        savePendingVerification(baseDir, {
+          key: issue.key,
+          mode: result.mode,
+          file: issue.file,
+          rule: issue.rule,
+          beforeText,
+          afterText: existsSync(target) ? readFileSync(target, "utf8") : null
+        });
       }
       if (result.status === "skipped") {
         recordSkipped(baseDir, issue.key, { file: issue.file, rule: issue.rule, reason: result.reason });
@@ -153,15 +166,49 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
 
   const verifyFix = tool({
     name: "verify_fix",
-    description: "Re-scan after the fix, record completion idempotently, and check the quality gate where configured.",
+    description: "Run the test suite, re-scan, and only then record the staged fix as completed; restore the original file if verification fails. Also checks the quality gate where configured.",
     inputSchema: {},
     execute: async () => {
+      const pending = loadState(baseDir).pendingVerification;
+      const testFiles = ["test/crew.test.js", "test/dashboard.test.js"].filter((file) => existsSync(join(baseDir, file)));
+      let testsPassed = true;
+      if (testFiles.length > 0) {
+        // Strip NODE_TEST_* so a verifier spawned under an outer test runner
+        // does not inherit its reporting context and skip the inner suite.
+        const testEnv = { ...process.env };
+        for (const key of Object.keys(testEnv)) if (key.startsWith("NODE_TEST_")) delete testEnv[key];
+        const run = spawnSync(process.execPath, ["--test", ...testFiles], {
+          cwd: baseDir,
+          encoding: "utf8",
+          timeout: 180_000,
+          env: testEnv
+        });
+        testsPassed = run.status === 0;
+        if (!testsPassed) appendLog(baseDir, `Verifier: test suite failed (exit ${run.status})`);
+      }
       const issues = await currentIssues(baseDir);
+      if (pending) {
+        const stillPresent = issues.some((issue) => issue.key === pending.key);
+        if (testsPassed && !stillPresent) {
+          recordCompleted(baseDir, pending.key, { mode: pending.mode, file: pending.file, rule: pending.rule });
+          appendLog(baseDir, `Verifier: verified ${pending.key} (tests pass, issue gone)`);
+        } else {
+          const target = join(baseDir, "src", pending.file.split("/").pop().split("\\").pop());
+          if (pending.beforeText !== null && existsSync(target)) writeFileSync(target, pending.beforeText, "utf8");
+          recordSkipped(baseDir, pending.key, {
+            file: pending.file,
+            rule: pending.rule,
+            reason: !testsPassed ? "test suite failed after fix; change reverted" : "issue still present after fix; change reverted"
+          });
+          appendLog(baseDir, `Verifier: REJECTED ${pending.key} (${!testsPassed ? "tests failed" : "still present"}); original restored, parked for a human`);
+        }
+        savePendingVerification(baseDir, null);
+      }
       const state = loadState(baseDir);
       const gate = sonarConfigured() ? await fetchQualityGate().catch(() => "UNKNOWN") : "local-scan";
-      const summary = `fixedCount=${state.fixed.length} openIssues=${issues.length} gate=${gate}`;
+      const summary = `fixedCount=${state.fixed.length} openIssues=${issues.length} gate=${gate} tests=${testsPassed ? "pass" : "fail"}`;
       appendLog(baseDir, `Verifier: ${summary}`);
-      return { verified: true, openIssues: issues.length, gate, summary };
+      return { verified: true, openIssues: issues.length, gate, summary, testsPassed };
     }
   });
 

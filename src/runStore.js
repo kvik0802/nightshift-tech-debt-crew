@@ -30,7 +30,7 @@ export function readEffects(baseDir = process.cwd()) {
 
 export function loadState(baseDir = process.cwd()) {
   const file = join(baseDir, RUNS_DIR, STATE_FILE);
-  const empty = { completedKeys: [], fixed: [], skippedKeys: [], skipped: [], startedAt: new Date().toISOString() };
+  const empty = { completedKeys: [], fixed: [], skippedKeys: [], skipped: [], pendingVerification: null, startedAt: new Date().toISOString() };
   if (!existsSync(file)) return empty;
   return { ...empty, ...JSON.parse(readFileSync(file, "utf8")) };
 }
@@ -51,6 +51,16 @@ export function recordSkipped(baseDir, issueKey, detail = {}) {
     state.skipped.push({ key: issueKey, at: new Date().toISOString(), ...detail });
     saveState(baseDir, state);
   }
+  return state;
+}
+
+// A fix is staged here by the Fixer and only promoted to completed by the
+// Verifier after re-scan + test suite pass. beforeText allows restoring the
+// original file if verification fails.
+export function savePendingVerification(baseDir, pending) {
+  const state = loadState(baseDir);
+  state.pendingVerification = pending;
+  saveState(baseDir, state);
   return state;
 }
 
