@@ -180,6 +180,10 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
         // does not inherit its reporting context and skip the inner suite.
         const testEnv = { ...process.env };
         for (const key of Object.keys(testEnv)) if (key.startsWith("NODE_TEST_")) delete testEnv[key];
+        // The suite's workflow test must stay deterministic/fast: never let
+        // it recurse into real Tirion calls (which would blow the timeout
+        // and falsely reject otherwise-good fixes).
+        testEnv.TIRION_ENABLED = "0";
         const run = spawnSync(process.execPath, ["--test", ...testFiles], {
           cwd: baseDir,
           encoding: "utf8",
