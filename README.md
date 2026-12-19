@@ -90,16 +90,6 @@ _Real Tirion sessions used to build this project (the seeded project scaffold ca
 | 2026-12-18 | "Plan first, then add a duplicate-string-literal detector (S1192) to src/scanner.js following the existing pattern, with tests; keep tests passing; show diff before commit." | `feat: S1192 duplicate-literal detector (built with Tirion)` — +38/−3 scanner, +50/−1 tests, reviewed and test-verified (10/10) before commit |
 | 2026-12-19 | "Add parked-for-a-human count (skippedKeys) to the dashboard status API and a counter card; cover it in tests." | `feat: dashboard shows parked-for-a-human count (built with Tirion)` — +3/−1 dashboard, +3 tests, 10/10 verified |
 
-## Submission checklist (hackathon rules)
-
-- [x] Public GitHub repo, created during Dec 17–23, MIT license, no secrets committed
-- [x] SonarQube Cloud **quality gate passing on `main`** (default gate, unmodified)
-- [x] `runs/nightshift.log` shows ≥6 hours unattended (6h53m: Dec 18 18:46Z → Dec 19 01:40Z, 12 fixed, 0 open)
-- [x] `npm run crash-demo` passes; also shown in the demo video
-- [ ] Demo video ≤ 3 min: Tirion building → agents working → pull-the-plug → morning report
-- [ ] Feedback form (Tirion + Omega) filled; Omega repo ⭐ starred (done — HomeView draw)
-- [ ] X + LinkedIn posts tagging @SonarSource, @FutureAGI_, @WeMakeDevs (Keychron bonus)
-
 ## Tech notes / honesty box
 
 - Omega packages used: `@future-agi/omega-core` (+ `/testing` for the scripted model), `@future-agi/omega-sdk`, `@future-agi/omega-memory` — all from the `@future-agi` scope, per the hackathon prompt.
