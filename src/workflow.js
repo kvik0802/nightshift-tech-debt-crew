@@ -170,7 +170,9 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
     inputSchema: {},
     execute: async () => {
       const pending = loadState(baseDir).pendingVerification;
-      const testFiles = ["test/crew.test.js", "test/dashboard.test.js"].filter((file) => existsSync(join(baseDir, file)));
+      const testFiles = ["test/crew.test.js", "test/dashboard.test.js", "test/buggy-demo.test.js"].filter((file) =>
+        existsSync(join(baseDir, file))
+      );
       let testsPassed = true;
       if (testFiles.length > 0) {
         // Strip NODE_TEST_* so a verifier spawned under an outer test runner

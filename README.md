@@ -89,6 +89,7 @@ _Real Tirion sessions used to build this project (the seeded project scaffold ca
 |---|---|---|
 | 2026-12-18 | "Plan first, then add a duplicate-string-literal detector (S1192) to src/scanner.js following the existing pattern, with tests; keep tests passing; show diff before commit." | `feat: S1192 duplicate-literal detector (built with Tirion)` — +38/−3 scanner, +50/−1 tests, reviewed and test-verified (10/10) before commit |
 | 2026-12-19 | "Add parked-for-a-human count (skippedKeys) to the dashboard status API and a counter card; cover it in tests." | `feat: dashboard shows parked-for-a-human count (built with Tirion)` — +3/−1 dashboard, +3 tests, 10/10 verified |
+| 2026-12-20 | Headless (`tirion --access workspace --prompt …`, Toolcall Fast free via OpenRouter): "Fix both bugs in src/buggy-demo.js (discount formula, missing await) so the pinned tests pass; do not change tests." | `fix: Tirion headless fix of seeded logic + async bugs (built with Tirion)` — tests 14/14 green after fix |
 
 ## Tech notes / honesty box
 

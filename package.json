@@ -9,8 +9,8 @@
     "demo": "node src/nightLoop.js --once",
     "crash-demo": "node scripts/crashDemo.mjs",
     "dashboard": "node src/dashboard.js",
-    "test": "node --test test/crew.test.js test/dashboard.test.js",
-    "coverage": "c8 --reporter=text --reporter=lcov node --test test/crew.test.js test/dashboard.test.js"
+    "test": "node --test test/crew.test.js test/dashboard.test.js test/buggy-demo.test.js",
+    "coverage": "c8 --reporter=text --reporter=lcov node --test test/crew.test.js test/dashboard.test.js test/buggy-demo.test.js"
   },
   "dependencies": {
     "@future-agi/omega-core": "^1.5.0",
