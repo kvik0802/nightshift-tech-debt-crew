@@ -27,7 +27,9 @@ test("fixer hoists a duplicated literal into a constant (S1192)", () => {
   );
   assert.equal(result.status, "fixed");
   const fixed = readFileSync(join(dir, "src", "sample.js"), "utf8");
-  assert.match(fixed, /const DUPLICATED_LITERAL = "night shift rules";/);
+  // Name-agnostic: Tirion may choose a better constant name than the
+  // deterministic fallback; what matters is one declaration + no duplicates.
+  assert.match(fixed, /const [A-Za-z_$][\w$]* = "night shift rules";/);
   assert.equal((fixed.match(/"night shift rules"/g) ?? []).length, 1);
 });
 
@@ -52,10 +54,13 @@ test("fixer hoists a literal containing quotes, even in single quotes", () => {
   );
   assert.equal(result.status, "fixed");
   const fixed = readFileSync(join(dir, "src", "sample.js"), "utf8");
-  // Constant declared once + three uses; the raw literal is fully gone.
-  assert.equal((fixed.match(/DUPLICATED_LITERAL/g) ?? []).length, 4);
+  // Constant declared once + three uses (name may differ under Tirion);
+  // the raw literal is fully gone.
+  const constName = /const ([A-Za-z_$][\w$]*) = /.exec(fixed)?.[1];
+  assert.ok(constName, "expected a hoisted constant");
+  assert.equal((fixed.match(new RegExp(constName, "g")) ?? []).length, 4);
   assert.equal((fixed.split(literal).length - 1), 0);
-  assert.match(fixed, /const DUPLICATED_LITERAL = "<div class=\\"count\\"><b>";/);
+  assert.match(fixed, /const [A-Za-z_$][\w$]* = "<div class=\\"count\\"><b>";/);
 });
 
 test("offline scanner finds unused variables in a sample file", () => {

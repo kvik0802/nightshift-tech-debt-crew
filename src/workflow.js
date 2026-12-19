@@ -184,7 +184,10 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
           env: testEnv
         });
         testsPassed = run.status === 0;
-        if (!testsPassed) appendLog(baseDir, `Verifier: test suite failed (exit ${run.status})`);
+        if (!testsPassed) {
+          const tail = [run.stdout, run.stderr].filter(Boolean).join("\n").split("\n").filter(Boolean).slice(-6).join(" | ");
+          appendLog(baseDir, `Verifier: test suite failed (exit ${run.status}): ${tail.slice(0, 500)}`);
+        }
       }
       const issues = await currentIssues(baseDir);
       if (pending) {
