@@ -9,7 +9,7 @@ Submit at https://www.wemakedevs.org/hackathons/nightshift (project page) before
 - **Repo:** https://github.com/kvik0802/nightshift-tech-debt-crew
 - **SonarQube:** https://sonarcloud.io/projects/kvik0802_nightshift-tech-debt-crew
 - **Run log:** `runs/nightshift.log` in the repo — spans 2026-12-18T18:46Z → 2026-12-19T01:40Z (6h53m, unattended, 12 fixed, 0 open, gate OK throughout)
-- **Demo video:** <paste your unlisted video URL here before submitting>
+- **Demo video:** ready at `video-src/nightshift-demo-final.mp4` (61s, 1280×720, silent with title cards — real dashboard/terminal recordings). Upload unlisted (YouTube/Drive) and paste the URL here before submitting: <paste URL>
 - **X post:** <paste link>
 - **LinkedIn post:** <paste link>
 
