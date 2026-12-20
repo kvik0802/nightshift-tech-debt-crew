@@ -1,0 +1,34 @@
+{
+  "completedKeys": [
+    "local:greeting.js:unusedTempOne",
+    "dup:greeting.js:Welcome to the night shift",
+    "local:probe-demo.js:unusedProbe"
+  ],
+  "fixed": [
+    {
+      "key": "local:greeting.js:unusedTempOne",
+      "at": "2026-12-19T19:15:33.002Z",
+      "mode": "tirion",
+      "file": "greeting.js",
+      "rule": "S1481"
+    },
+    {
+      "key": "dup:greeting.js:Welcome to the night shift",
+      "at": "2026-12-19T19:19:39.491Z",
+      "mode": "tirion",
+      "file": "greeting.js",
+      "rule": "S1192"
+    },
+    {
+      "key": "local:probe-demo.js:unusedProbe",
+      "at": "2026-12-19T19:40:55.780Z",
+      "mode": "tirion",
+      "file": "probe-demo.js",
+      "rule": "S1481"
+    }
+  ],
+  "skippedKeys": [],
+  "skipped": [],
+  "pendingVerification": null,
+  "startedAt": "2026-12-19T19:15:27.227Z"
+}
