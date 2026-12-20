@@ -3,7 +3,5 @@ coverage/
 .env
 *.tmp
 runs/checkpoints.json.tmp
-video-src/*.mp4
-video-src/*.webm
-video-src/thumbs/
+video-src/
 .omega/

@@ -1,1 +1,0 @@
-[0:v]drawtext=fontfile='C\:/Windows/Fonts/arial.ttf':text='TIRION FIXES REAL BUGS':fontsize=42:fontcolor=white:x=(w-text_w)/2:y=(h-text_h)/2-22,drawtext=fontfile='C\:/Windows/Fonts/arial.ttf':text='Logic bug + async bug - tests pass':fontsize=24:fontcolor=0x9AA7D0:x=(w-text_w)/2:y=(h-text_h)/2+36[outv]
