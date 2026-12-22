@@ -71,7 +71,7 @@ A dark, live board shows the three agents (Scout → Fixer → Verifier) lightin
 1. Signed up at https://sonarcloud.io with GitHub (free for public repos).
 2. Imported this repository; ran the first analysis on `main`.
 3. Confirmed the project key and Quality Gate URL:
-   - SonarQube project: https://sonarcloud.io/projects/kvik0802_nightshift-tech-debt-crew
+   - SonarQube project: https://sonarcloud.io/project/overview?id=kvik0802_nightshift-tech-debt-crew
    - Project key: `kvik0802_nightshift-tech-debt-crew` · Organization: `kvik0802`
    - Quality gate on `main`: **Passed ✅** (verified via `/api/qualitygates/project_status` → `OK`, 0 open issues, after fixing `javascript:S4036` in `src/fixer.js`)
    - Note: with Automatic Analysis, SonarCloud surfaced the S4036 security issue (found → fixed → closed, visible in the project's activity) but not the seeded S1481/S1192 smells — those are exercised by the crew's offline scanner and when the same API returns them in CI-based analysis.
