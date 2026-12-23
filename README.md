@@ -39,7 +39,7 @@ How the tools work together: this project was **built with Tirion** (three sessi
 | Pull-the-plug | `npm run crash-demo` → PASS (SIGKILL mid-fix → resume → applied exactly once) |
 | Stress test | 100 seeded unused-variable problems → **100/100 solved**, 0 parked, ~595s (temp copy) |
 | Hard bugs via Tirion | Logic + async bugs in `src/buggy-demo.js` fixed headlessly, pinned tests green |
-| Tests | **17/17 pass** (`npm test`); coverage ~89% lines via `npm run coverage` |
+| Tests | **18/18 pass** (`npm test`); coverage ~89% lines via `npm run coverage` |
 | SonarQube gate | **Passed** on `main` (all 5 conditions OK, 0 open issues, all types) |
 
 Transparency: every attempt, restart, and transient gate failure is explained in [`docs/RUN_NOTES.md`](docs/RUN_NOTES.md). Logs are append-only and never edited after the fact.
