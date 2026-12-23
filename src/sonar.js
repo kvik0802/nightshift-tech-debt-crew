@@ -1,5 +1,3 @@
-// SonarQube Cloud scout (live mode). Enabled only when SONAR_TOKEN and
-// SONAR_PROJECT_KEY are set; otherwise nightLoop uses the offline scanner.
 export function sonarConfigured(env = process.env) {
   return Boolean(env.SONAR_TOKEN && env.SONAR_PROJECT_KEY);
 }
@@ -14,9 +12,6 @@ async function sonarGet(path, env) {
 }
 
 export async function fetchSonarIssues(env = process.env) {
-  // Fetch every issue type (code smells, bugs, vulnerabilities): the crew
-  // must see security issues too, not just smells. Safe patterns are fixed;
-  // anything else is parked for a human (or handed to Tirion when enabled).
   const data = await sonarGet(
     `/api/issues/search?componentKeys=${encodeURIComponent(env.SONAR_PROJECT_KEY)}&resolved=false&ps=100`,
     env

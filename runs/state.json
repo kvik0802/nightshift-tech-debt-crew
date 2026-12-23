@@ -30,5 +30,12 @@
   "skippedKeys": [],
   "skipped": [],
   "pendingVerification": null,
+  "defenseDecision": {
+    "key": null,
+    "allowed": true,
+    "reasons": [],
+    "at": "2026-12-23T17:48:10.039Z"
+  },
+  "defenseFailures": 0,
   "startedAt": "2026-12-19T19:15:27.227Z"
 }

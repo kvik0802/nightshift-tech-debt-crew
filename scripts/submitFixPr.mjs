@@ -2,14 +2,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { fetchQualityGate, sonarConfigured } from "../src/sonar.js";
 
-// Morning handover as a pull request: packages the crew's verified src/
-// fixes onto a branch and opens a PR for human review. Nothing merges
-// automatically — and with --execute it refuses to proceed unless the
-// live SonarQube quality gate is OK. Default mode is a dry run.
 try {
   if (existsSync(".env")) process.loadEnvFile(".env");
 } catch {
-  // shell env only
 }
 
 const execute = process.argv.includes("--execute");

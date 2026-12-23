@@ -1,12 +1,6 @@
 import { resolve, sep } from "node:path";
 import { loadState } from "./runStore.js";
 
-// Defensive system: the crew's immune layer. Every fix must pass a
-// pre-check (Defender step, before any edit) and a post-check (Verifier,
-// on the actual diff) — path containment, sensitive files, introduced
-// secrets/dangerous patterns, and change size. Repeated verification
-// failures trip a circuit breaker that parks the queue for a human.
-
 export const CIRCUIT_LIMIT = 3;
 export const MAX_CHANGED_LINES = 80;
 

@@ -6,7 +6,6 @@ import { resumeWorkflowFromDisk, runWorkflowOnce } from "./workflow.js";
 try {
   if (existsSync(".env")) process.loadEnvFile(".env");
 } catch {
-  // Node versions without loadEnvFile: export vars in your shell instead.
 }
 
 const args = new Set(process.argv.slice(2));

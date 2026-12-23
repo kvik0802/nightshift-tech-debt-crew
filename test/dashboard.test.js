@@ -65,8 +65,6 @@ test("dashboard serves the page and the status API", async () => {
     const data = await api.json();
     assert.equal(data.counts.fixed, 1);
     assert.equal(data.counts.parked, 1);
-    // Gate label depends on host env (local-scan offline, OK/UNKNOWN live);
-    // the contract is that the field is always present.
     assert.ok(typeof data.gate === "string" && data.gate.length > 0);
   } finally {
     server.close();

@@ -1,9 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Offline scout: finds the same code smells (SonarQube rules S1481 and
-// S1192) that SonarQube Cloud reports, so the crew can be demoed and tested
-// with no account and no network. Live mode uses src/sonar.js.
 const DECLARATION = /^(\s*)(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/;
 const QUOTED_LITERAL = /(["'])((?:\\.|(?!\1)[^\n\\])*)\1/g;
 const MIN_LITERAL_LENGTH = 10;
@@ -36,9 +33,6 @@ export function scanUnusedVariables(dir) {
   return issues;
 }
 
-// SonarQube rule S1192: a quoted string literal of 10+ characters that
-// appears 3+ times in the same file should be hoisted into a constant.
-// Each flagged literal is reported once, at its first occurrence.
 export function scanDuplicateLiterals(dir) {
   const issues = [];
   for (const file of readdirSync(dir).filter((name) => name.endsWith(".js")).sort()) {

@@ -42,8 +42,6 @@ export function readStatus(baseDir = process.cwd()) {
   const fixerDones = effects.filter((effect) => effect.op === "fixer-done");
   const lastFixer = fixerStarts.at(-1);
   const lastDone = fixerDones.at(-1);
-  // Time-based: a stale start from an archived/previous attempt must not
-  // pin the card to WORKING forever (counts can diverge across restarts).
   const inFlight = Boolean(
     lastFixer &&
       (!lastDone || Date.parse(lastFixer.at) > Date.parse(lastDone.at)) &&
@@ -61,9 +59,6 @@ export function readStatus(baseDir = process.cwd()) {
   const firstAt = log[0]?.at ? Date.parse(log[0].at) : null;
   const lastAt = log.at(-1)?.at ? Date.parse(log.at(-1).at) : null;
   const ended = lastAt !== null && Date.now() - lastAt > WORKING_WINDOW_MS;
-  // Measure the longest single run segment (started -> ended) in the log:
-  // later demo/manual cycles appended to the same file must not stretch
-  // the reported duration of the actual night run.
   let longestRunMs = 0;
   let openStart = null;
   for (const entry of log) {
@@ -213,7 +208,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     if (existsSync(".env")) process.loadEnvFile(".env");
   } catch {
-    // Older Node or missing .env: run in offline demo mode.
   }
   const port = Number(process.env.DASHBOARD_PORT || 3000);
   createDashboardServer().listen(port, () => {

@@ -42,8 +42,6 @@ export function saveState(baseDir, state) {
   renameSync(`${file}.tmp`, file);
 }
 
-// Issues the crew cannot safely fix are parked here (with the reason) so
-// they never block the queue — the morning report lists them as needs-human.
 export function recordSkipped(baseDir, issueKey, detail = {}) {
   const state = loadState(baseDir);
   if (!state.skippedKeys.includes(issueKey)) {
@@ -54,9 +52,6 @@ export function recordSkipped(baseDir, issueKey, detail = {}) {
   return state;
 }
 
-// A fix is staged here by the Fixer and only promoted to completed by the
-// Verifier after re-scan + test suite pass. beforeText allows restoring the
-// original file if verification fails.
 export function savePendingVerification(baseDir, pending) {
   const state = loadState(baseDir);
   state.pendingVerification = pending;

@@ -4,11 +4,6 @@ import { join } from "node:path";
 import { readEffects } from "../src/runStore.js";
 import { resumeWorkflowFromDisk } from "../src/workflow.js";
 
-// Pull-the-plug test (Omega cookbook Recipe 39 pattern):
-//  1. Start the crew in a child process; it hangs inside the fixer step.
-//  2. Wait until the fixer has started, then SIGKILL the child mid-job.
-//  3. Resume from the on-disk Omega checkpoint in a fresh runner.
-//  4. Assert: scout ran once (not repeated), fix applied exactly once.
 const baseDir = process.cwd();
 const effectsFile = join(baseDir, "runs", "effects.jsonl");
 if (existsSync(effectsFile)) rmSync(effectsFile);

@@ -2,10 +2,6 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-// Scout extension: failing tests are issues too. Each test file is run
-// individually; a failure becomes one TEST issue mapped to the source file
-// by convention (test/<name>.test.js -> src/<name>.js when it exists).
-// The Fixer can only fix these via Tirion; deterministic mode parks them.
 export function failingTestIssues(baseDir) {
   const testDir = join(baseDir, "test");
   if (!existsSync(testDir)) return [];

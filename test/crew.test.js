@@ -29,8 +29,6 @@ test("fixer hoists a duplicated literal into a constant (S1192)", () => {
   );
   assert.equal(result.status, "fixed");
   const fixed = readFileSync(join(dir, "src", "sample.js"), "utf8");
-  // Name-agnostic: Tirion may choose a better constant name than the
-  // deterministic fallback; what matters is one declaration + no duplicates.
   assert.match(fixed, /const [A-Za-z_$][\w$]* = "night shift rules";/);
   assert.equal((fixed.match(/"night shift rules"/g) ?? []).length, 1);
 });
@@ -56,8 +54,6 @@ test("fixer hoists a literal containing quotes, even in single quotes", () => {
   );
   assert.equal(result.status, "fixed");
   const fixed = readFileSync(join(dir, "src", "sample.js"), "utf8");
-  // Constant declared once + three uses (name may differ under Tirion);
-  // the raw literal is fully gone.
   const constName = /const ([A-Za-z_$][\w$]*) = /.exec(fixed)?.[1];
   assert.ok(constName, "expected a hoisted constant");
   assert.equal((fixed.match(new RegExp(constName, "g")) ?? []).length, 4);
@@ -114,7 +110,6 @@ test("duplicate-literal scanner flags only 10+ char literals used 3+ times in on
       ""
     ].join("\n")
   );
-  // The same literal split across two files (2 + 1) must not be flagged.
   writeFileSync(join(dir, "src", "other.js"), 'export const i = "only twice a very long literal";\n');
   const issues = scanDuplicateLiterals(join(dir, "src"));
   assert.equal(issues.length, 1);
@@ -208,8 +203,6 @@ test("verifier reverts a fix and parks it when the test suite fails", async () =
   mkdirSync(join(dir, "test"), { recursive: true });
   const sample = "export function hello(name) {\n  const unusedTemp = \"please-remove\";\n  return `Hello, ${name}!`;\n}\n";
   writeFileSync(join(dir, "src", "sample.js"), sample);
-  // Deliberately wrong expectation: the suite fails before and after the fix,
-  // so the verifier must not record the fix as done and must restore the file.
   writeFileSync(
     join(dir, "test", "crew.test.js"),
     "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { hello } from \"../src/sample.js\";\ntest(\"wrong expectation\", () => assert.equal(hello(\"Ada\"), \"Goodbye, Ada!\"));\n"

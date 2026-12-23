@@ -44,8 +44,6 @@ function scriptedReportModel(baseDir) {
     id: "morning-report-writer",
     respond: (request) => {
       const state = loadState(baseDir);
-      // Prefer the verifier's own open-issue count from this run's facts
-      // (live SonarQube count in live mode, offline scan otherwise).
       const requestText = JSON.stringify(request?.messages ?? "");
       const verifiedOpen = /openIssues=(\d+)/.exec(requestText)?.[1];
       let open = verifiedOpen === undefined ? -1 : Number(verifiedOpen);
@@ -100,9 +98,6 @@ export function nightShiftWorkflow(model, baseDir) {
 }
 
 async function currentIssues(baseDir) {
-  // CREW_SOURCE=local forces the offline scan even when SonarQube is
-  // configured (useful for a night run that should work on local debt while
-  // the Verifier still reports the live quality gate). Default: auto.
   if (sonarConfigured() && process.env.CREW_SOURCE !== "local") return fetchSonarIssues();
   const srcDir = join(baseDir, "src");
   return [...scanUnusedVariables(srcDir), ...scanDuplicateLiterals(srcDir), ...failingTestIssues(baseDir)];
@@ -179,9 +174,6 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
       const beforeText = existsSync(target) ? readFileSync(target, "utf8") : null;
       const result = await fixIssue(issue, { baseDir, simulateHang: hangFixer });
       if (result.status === "fixed" || result.status === "already-fixed") {
-        // Stage for verification: the Verifier promotes this to completed
-        // only after re-scan + a passing test suite (restoring beforeText
-        // if verification fails).
         savePendingVerification(baseDir, {
           key: issue.key,
           mode: result.mode,
@@ -210,18 +202,10 @@ export function createTools(baseDir, { hangFixer = false } = {}) {
         existsSync(join(baseDir, file))
       );
       let testsPassed = true;
-      // Only spend a suite run when a fix is actually staged for verification.
       if (pending && testFiles.length > 0) {
-        // Strip NODE_TEST_* so a verifier spawned under an outer test runner
-        // does not inherit its reporting context and skip the inner suite.
         const testEnv = { ...process.env };
         for (const key of Object.keys(testEnv)) if (key.startsWith("NODE_TEST_")) delete testEnv[key];
-        // The suite's workflow test must stay deterministic/fast: never let
-        // it recurse into real Tirion calls (which would blow the timeout
-        // and falsely reject otherwise-good fixes).
         testEnv.TIRION_ENABLED = "0";
-        // Keep the suite offline/deterministic regardless of host .env:
-        // a configured SonarQube token would flip dashboard gate assertions.
         delete testEnv.SONAR_TOKEN;
         delete testEnv.SONAR_PROJECT_KEY;
         const run = spawnSync(process.execPath, ["--test", ...testFiles], {

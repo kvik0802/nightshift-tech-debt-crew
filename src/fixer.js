@@ -9,17 +9,8 @@ import { removeUnusedDeclaration } from "./scanner.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-// Fixer step. Order of attempts, each logged honestly by the caller:
-//  1. Tirion headless (`tirion --prompt ...`, Omega cookbook Recipe 52)
-//     when TIRION_ENABLED=1 and a `tirion` binary is on PATH.
-//  2. Deterministic safe fix for the seeded S1481 pattern, when
-//     ALLOW_DETERMINISTIC_FIX=1 (default). This keeps the pull-the-plug
-//     demo and judge re-runs working with no model key configured.
-// The fix is idempotent: applying it twice changes nothing the 2nd time.
 export function fixIssue(issue, { baseDir = ROOT, env = process.env, simulateHang = false } = {}) {
   if (simulateHang) {
-    // Crash-demo only: hang forever inside the fixer so the parent
-    // process can SIGKILL us mid-step, exactly like Recipe 39.
     return new Promise(() => setInterval(() => {}, 1000));
   }
   const targetPath = join(baseDir, "src", issue.file.split("/").pop().split("\\").pop());
@@ -27,9 +18,6 @@ export function fixIssue(issue, { baseDir = ROOT, env = process.env, simulateHan
   if (env.TIRION_ENABLED === "1") {
     const tirionResult = fixWithTirion(issue, baseDir);
     if (tirionResult === "fixed") return { mode: "tirion", status: "fixed" };
-    // Tirion sometimes edits the file and then spends its remaining budget
-    // on git/test loops until our timeout kills it. If the file changed
-    // during the attempt and the issue is now resolved, credit Tirion.
     if (beforeTirionText !== null && existsSync(targetPath)) {
       const afterText = readFileSync(targetPath, "utf8");
       if (afterText !== beforeTirionText && isResolved(afterText, issue)) {
@@ -47,8 +35,6 @@ export function fixIssue(issue, { baseDir = ROOT, env = process.env, simulateHan
   }
   const declarationPresent = new RegExp(`^\\s*(?:const|let|var)\\s+${issue.name}\\b`, "m").test(readFileSync(target, "utf8"));
   if (!declarationPresent) {
-    // A vanished S1481 was already fixed (e.g. crash after write); anything
-    // else vanished for unknown reasons — park it, do not claim success.
     return issue.rule === "S1481"
       ? { mode: DUPLICATED_LITERAL, status: DUPLICATED_LITERAL_1 }
       : { mode: "none", status: "skipped", reason: `pattern for rule ${issue.rule} not found; left for a human` };
@@ -69,13 +55,9 @@ function isResolved(text, issue) {
 }
 
 function fixDuplicateLiteral(target, issue) {
-  // Prefer the structured name: the message quotes the literal, which may
-  // itself contain quotes (e.g. HTML fragments), so parsing it is unreliable.
   const literal = issue.name || /"([^"]+)"/.exec(issue.message || "")?.[1];
   if (!literal) return { mode: "none", status: "skipped", reason: "could not read the duplicated literal; left for a human" };
   const text = readFileSync(target, "utf8");
-  // Count the bare literal (it may appear in single or double quotes), and
-  // only rewrite whole quoted occurrences so substrings are left alone.
   if ((text.split(literal).length - 1) <= 1) return { mode: DUPLICATED_LITERAL, status: DUPLICATED_LITERAL_1 };
   let constantName = "DUPLICATED_LITERAL";
   let suffix = 0;
@@ -92,8 +74,6 @@ function fixDuplicateLiteral(target, issue) {
   return { mode: DUPLICATED_LITERAL, status: "fixed" };
 }
 
-// Resolve Tirion to an absolute path in a fixed install folder and run it
-// without a shell (SonarQube S4036: never resolve executables via PATH).
 export function tirionExecutable(env = process.env) {
   const candidates = process.platform === "win32"
     ? [
