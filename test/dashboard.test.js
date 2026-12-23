@@ -27,6 +27,21 @@ function fixtureDir() {
   return dir;
 }
 
+test("dashboard elapsed measures the longest run segment, not later demo appends", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nightshift-dash-span-"));
+  mkdirSync(join(dir, "runs"), { recursive: true });
+  writeFileSync(join(dir, "runs", "nightshift.log"), [
+    "2026-12-19T19:00:00.000Z Night shift started (once=false, hours=6, poll=60000ms)",
+    "2026-12-20T01:00:00.000Z Night shift ended. Morning report: runs/morning-report.md",
+    "2026-12-23T10:00:00.000Z Night shift started (once=true, hours=6, poll=60000ms)",
+    "2026-12-23T10:00:05.000Z Night shift ended. Morning report: runs/morning-report.md",
+    ""
+  ].join("\n"));
+  const status = readStatus(dir);
+  assert.equal(status.elapsedMs, 6 * 3600_000);
+  assert.equal(status.running, false);
+});
+
 test("dashboard status reflects the real run files", () => {
   const status = readStatus(fixtureDir());
   assert.equal(status.counts.fixed, 1);

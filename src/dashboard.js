@@ -61,7 +61,21 @@ export function readStatus(baseDir = process.cwd()) {
   const firstAt = log[0]?.at ? Date.parse(log[0].at) : null;
   const lastAt = log.at(-1)?.at ? Date.parse(log.at(-1).at) : null;
   const ended = lastAt !== null && Date.now() - lastAt > WORKING_WINDOW_MS;
-  const elapsedMs = firstAt === null ? 0 : (ended ? lastAt : Date.now()) - firstAt;
+  // Measure the longest single run segment (started -> ended) in the log:
+  // later demo/manual cycles appended to the same file must not stretch
+  // the reported duration of the actual night run.
+  let longestRunMs = 0;
+  let openStart = null;
+  for (const entry of log) {
+    if (!entry.at) continue;
+    const at = Date.parse(entry.at);
+    if (entry.text.startsWith("Night shift started")) openStart = at;
+    if (entry.text.startsWith("Night shift ended") && openStart !== null) {
+      longestRunMs = Math.max(longestRunMs, at - openStart);
+      openStart = null;
+    }
+  }
+  const elapsedMs = firstAt === null ? 0 : openStart !== null && !ended ? Date.now() - openStart : Math.max(longestRunMs, 0);
   const targetHours = Number(process.env.NIGHT_HOURS || 6);
 
   const checkpointLines = readLines(join(runsDir, "checkpoints.jsonl"));
